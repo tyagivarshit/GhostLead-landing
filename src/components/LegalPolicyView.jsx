@@ -110,7 +110,7 @@ export function LegalPolicyView() {
               1.4 Payment Terms, DFY Retainers &amp; Refund Policy
             </h3>
             <p>
-              All Lifetime Deal (LTD) purchases are covered by our 14-Day Satisfaction Guarantee, provided fewer than 100 verification credits have been consumed from your account. Once 100 or more credits are used, digital compute and SMTP verification capacity are deemed delivered and the purchase becomes final, remaining fully protected under our 2-for-1 Hard Bounce Credit Replacement Guarantee.
+              All sales are final. GhostLead operates a strict no-refund policy on all Lifetime Deal (LTD) purchases and credit top-ups, except where required by law. Digital compute and SMTP verification capacity are provisioned immediately upon purchase, and accounts remain fully protected under our 1-for-1 Hard Bounce Credit Replacement Guarantee.
             </p>
             <p>
               Done-For-You (DFY) Data Desk monthly retainers are billed in advance on a recurring monthly basis and may be canceled at any time prior to the next billing cycle via email to contact@ghostlead.co. Because DFY deliverables involve custom manual research and immediate data compilation, no partial or retroactive refunds are issued once a monthly lead batch has been delivered.
@@ -272,37 +272,37 @@ export function LegalPolicyView() {
           {/* Notice Box */}
           <div className="p-4 sm:p-5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-slate-900 mb-6 space-y-2">
             <p className="font-semibold text-sm">
-              All Lifetime Deal purchases are covered by our 14-Day Satisfaction Guarantee (&lt;100 credits used) and our 2-for-1 Hard Bounce Credit Replacement Guarantee. Contact: <a href="mailto:contact@ghostlead.co" className="underline font-bold text-blue-600">contact@ghostlead.co</a>.
+              All sales are final with no refunds, except where required by law. Every purchase is protected by our 1-for-1 Hard Bounce Credit Replacement Guarantee. Contact: <a href="mailto:contact@ghostlead.co" className="underline font-bold text-blue-600">contact@ghostlead.co</a>.
             </p>
             <p className="text-xs text-slate-700 leading-relaxed">
-              We offer a 14-day refund window on initial Lifetime Deal purchases provided fewer than 100 verification credits have been consumed. If 100 or more credits have been consumed or 14 calendar days have passed, purchases are deemed delivered and non-refundable, remaining fully covered under our 2-for-1 Hard Bounce Credit Replacement Guarantee.
+              GhostLead maintains a strict no-refund policy across all plans and credit packages, except where required by law. Each hard bounce on an email billed as verified gives 1 replacement credit back when claimed within 30 days of the find by email to contact@ghostlead.co.
             </p>
           </div>
 
-          {/* 3.1 14-Day Limited Refund Window & Final Sale Threshold */}
+          {/* 3.1 No Refunds & All Sales Are Final */}
           <div className="text-[14px] leading-relaxed text-[#424245] font-normal space-y-2 mb-6">
             <h3 className="text-sm font-semibold text-[#1d1d1f] mt-4 mb-1">
-              3.1 14-Day Limited Refund Window &amp; Final Sale Threshold
+              3.1 No Refunds &amp; All Sales Final Policy
             </h3>
             <p>
-              We offer a 14-day refund window on initial Lifetime Deal (Solo, Pro, Agency) purchases strictly for customers who have used fewer than 100 credits. If you have consumed 100 or more credits, or if 14 calendar days have passed since purchase, all sales are final and non-refundable. Optional credit top-up packs are non-refundable once credited to your ledger. To request an eligible refund under the 100-credit threshold, contact <a href="mailto:contact@ghostlead.co" className="text-blue-600 underline">contact@ghostlead.co</a> with your order ID.
+              GhostLead maintains a strict no-refund policy. All sales are final on all purchases, including Lifetime Deal tiers (Solo, Pro, Agency) and optional credit top-up packs. Because digital compute and verification infrastructure are immediately provisioned, all sales are final and non-refundable, except where applicable law requires otherwise. Purchased credits never expire, and your ledger remains fully covered under our 1-for-1 Hard Bounce Credit Replacement Guarantee.
             </p>
           </div>
 
-          {/* 3.2 2-for-1 Hard Bounce Replacement Guarantee */}
+          {/* 3.2 1-for-1 Hard Bounce Replacement Guarantee */}
           <div className="text-[14px] leading-relaxed text-[#424245] font-normal space-y-2 mb-6">
             <h3 className="text-sm font-semibold text-[#1d1d1f] mt-4 mb-1">
-              3.2 2-for-1 Hard Bounce Credit Replacement Guarantee
+              3.2 1-for-1 Hard Bounce Credit Replacement Guarantee
             </h3>
             <p>
-              We stand behind the deliverability of verified emails. In addition to our satisfaction guarantee, GhostLead provides a 2-for-1 credit guarantee:
+              We stand behind the deliverability of verified emails. GhostLead provides a 1-for-1 bounce guarantee:
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-[#424245]">
               <li>
-                If any email address verified as <strong>valid/deliverable</strong> by GhostLead results in a documented hard bounce during outreach sent within 14 days of verification, GhostLead will grant <strong>two (2) replacement credits</strong> for every one (1) bounced address back to your active ledger.
+                If any email address verified as <strong>valid/deliverable</strong> (billed at 1 credit) by GhostLead results in a documented hard bounce during outreach, GhostLead will grant <strong>one (1) replacement credit</strong> for each bounced address back to your active ledger. Claims must be submitted within 30 days of the find.
               </li>
               <li>
-                Soft bounces resulting from mailbox-full errors, temporary server downtimes, sending IP blacklisting, or aggressive campaign volume are not classified as hard bounces.
+                Soft bounces resulting from mailbox-full errors, temporary server downtimes, sending IP blacklisting, or aggressive campaign volume are not classified as hard bounces. This guarantee applies strictly to emails billed as verified.
               </li>
             </ul>
           </div>
@@ -323,14 +323,14 @@ export function LegalPolicyView() {
               3.4 Requesting Credit Adjustments
             </h3>
             <p>
-              To request replacement credits under the 2-for-1 Hard Bounce Credit Replacement Guarantee, simply export your bounce log from your sending provider (e.g., Instantly, Smartlead, Lemlist) and forward it to our deliverability team:
+              To request replacement credits under the 1-for-1 Hard Bounce Credit Replacement Guarantee, submit your claim within 30 days of the find by forwarding your bounce log (for emails billed as verified) from your sending provider (e.g., Instantly, Smartlead, Lemlist) to our deliverability team:
             </p>
             <div className="mt-3 p-3 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-800">
                 Support & Guarantee Desk: contact@ghostlead.co
               </span>
               <a
-                href="mailto:contact@ghostlead.co?subject=2-for-1%20Bounce%20Guarantee%20Claim"
+                href="mailto:contact@ghostlead.co?subject=1-for-1%20Bounce%20Guarantee%20Claim"
                 className="text-xs font-medium text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"
               >
                 Submit Request <ArrowUpRight className="w-3.5 h-3.5" />

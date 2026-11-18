@@ -69,7 +69,7 @@ export function AgencyPage({ onOpenPilotModal, onNavigate }) {
           </span>
           <span className="flex items-center gap-1.5">
             <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-            2-for-1 Bounce Credit Guarantee
+            1-for-1 Bounce Credit Guarantee
           </span>
           <span className="flex items-center gap-1.5">
             <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />

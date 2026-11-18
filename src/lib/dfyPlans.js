@@ -15,7 +15,7 @@ export const DFY_COPY = {
       step: '2',
       title: 'Live-SMTP Verified (<1% Bounce)',
       description:
-        'Every email passes our multi-signal verification and catch-all filter. 2-for-1 credit replacement on any hard bounce.',
+        'Every email passes our multi-signal verification and catch-all filter. 1-for-1 credit replacement on any hard bounce.',
     },
     {
       step: '3',
@@ -47,7 +47,7 @@ export const DFY_TIERS = [
       '1,000 Live-Verified Leads / mo (250 delivered every Monday)',
       '0 Catch-Alls Included (<1% hard bounce guarantee)',
       'Clean CSV Export (Instantly / Smartlead / Lemlist ready)',
-      '2-for-1 Bounce Replacement SLA',
+      '1-for-1 Bounce Replacement SLA',
     ],
     ctaText: 'Request 50 Free Sample Leads →',
     volumeOption: '1,000 leads/mo ($750)',
@@ -67,7 +67,7 @@ export const DFY_TIERS = [
       '2,500 Custom 1-Line AI Icebreakers (Researched per prospect)',
       'Intent & Hiring Signal Filtering (Active buyers only)',
       'Direct CRM / Webhook Sync + Dedicated Slack Channel',
-      '2-for-1 Bounce Replacement SLA',
+      '1-for-1 Bounce Replacement SLA',
     ],
     ctaText: 'Claim Free 50-Lead Custom Pilot →',
     volumeOption: '2,500 leads/mo ($1,250)',
@@ -116,8 +116,8 @@ export const DFY_PROOF_POINTS = [
     description: 'Risky and unverifiable catch-alls screened out before list delivery so your domains stay pristine.',
   },
   {
-    title: '2-for-1 Hard Bounce Guarantee',
-    description: 'If a verified email ever results in a hard bounce, receive 2 replacement credits automatically.',
+    title: '1-for-1 Hard Bounce Guarantee',
+    description: 'If a verified email ever results in a hard bounce, receive 1 replacement credit automatically.',
   },
   {
     title: 'Instant Outreach CSV Ready',

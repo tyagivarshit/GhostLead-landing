@@ -50,8 +50,8 @@ export const CREDIT_PROTECTION_GUARANTEES = [
     description: '0 credits charged for unverified/catch-all/invalid emails',
   },
   {
-    title: '2-for-1 Hard Bounce Credit Guarantee',
-    description: '2 replacement credits for every 1 verified email that hard-bounces',
+    title: '1-for-1 Hard Bounce Credit Guarantee',
+    description: '1 replacement credit for every 1 verified email that hard-bounces',
   },
 ];
 
