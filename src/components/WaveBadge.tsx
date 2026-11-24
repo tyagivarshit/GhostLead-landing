@@ -28,14 +28,25 @@ export default function WaveBadge({
     typeof stats.totalReserved === 'number' &&
     typeof stats.totalCap === 'number';
 
+  const isAllCappedReserved = hasNumbers && stats.totalReserved >= stats.totalCap;
+  const isOverflowOpen = Boolean(stats?.overflow?.open);
+
   const mobileText = isLtdEnabled
-    ? hasNumbers
+    ? isAllCappedReserved
+      ? isOverflowOpen
+        ? 'Wave 3 Overflow • Pro & Agency'
+        : 'All 150 Slots Claimed'
+      : hasNumbers
       ? `Early Access • ${stats.totalReserved}/${stats.totalCap} Claimed`
       : 'Early Access • From $79'
     : 'Early Access • 30 Slots Left';
 
   const middleText = isLtdEnabled
-    ? hasNumbers
+    ? isAllCappedReserved
+      ? isOverflowOpen
+        ? 'Wave 3 Overflow Open • Pro & Agency'
+        : 'All 150 LTD Slots Claimed'
+      : hasNumbers
       ? `${stats.totalReserved}/${stats.totalCap} Claimed • From $79`
       : 'Lifetime Access • From $79'
     : '30 Slots Only • From $79';
@@ -67,7 +78,7 @@ export default function WaveBadge({
 
       {/* Right action */}
       <span className="text-xs sm:text-sm font-semibold text-blue-600 group-hover:text-blue-700 ml-1 inline-flex items-center gap-1">
-        <span>Lock $0 Spot</span>
+        <span>{isLtdEnabled && isAllCappedReserved && !isOverflowOpen ? 'Join Waitlist' : 'Lock $0 Spot'}</span>
         <span
           aria-hidden="true"
           className="transition-transform duration-200 group-hover:translate-x-0.5"

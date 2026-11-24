@@ -22,7 +22,9 @@ import { WavesSection } from './WavesSection';
  *     soldOutMessage?: string
  *   },
  *   onSelectPlan: (tier: 'Starter' | 'Pro' | 'Agency', headline?: string) => void,
- *   onNavigateHome?: (hash?: string) => void
+ *   onNavigateHome?: (hash?: string) => void,
+ *   isLtdEnabled?: boolean,
+ *   stats?: any
  * }} props
  */
 export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan, isLtdEnabled = false, stats = null }) {
@@ -49,7 +51,9 @@ export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan, isLtdEn
 
   const pillRightText = isLtdEnabled
     ? isAllCappedReserved
-      ? "Shifting to SaaS"
+      ? isOverflowOpen
+        ? "Overflow Active"
+        : "Shifting to SaaS"
       : hasValidNumbers
       ? `${stats.totalCap} Account Lifetime Cap`
       : "Lifetime Access"
@@ -128,21 +132,29 @@ export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan, isLtdEn
       <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Closed / Sold Out Notification */}
-        {waveMetrics.isClosed && (
+        {(isLtdEnabled ? isAllCappedReserved : waveMetrics.isClosed) && (
           <div className="mb-8 p-4 sm:p-5 rounded-2xl bg-amber-50/80 border border-amber-200 text-amber-950 flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap shadow-xs">
             <div className="flex items-center gap-3">
               <AlertCircle className="w-6 h-6 text-amber-600 flex-shrink-0" />
               <div>
-                <div className="text-sm font-semibold">All 150 Lifetime Slots Claimed</div>
-                <div className="text-xs text-amber-800 mt-0.5">{waveMetrics.soldOutMessage}</div>
+                <div className="text-sm font-semibold">
+                  {isLtdEnabled && isOverflowOpen
+                    ? "All 150 Capped Slots Reserved — Wave 3 Overflow Open"
+                    : "All 150 Lifetime Slots Claimed"}
+                </div>
+                <div className="text-xs text-amber-800 mt-0.5">
+                  {isLtdEnabled && isOverflowOpen
+                    ? "Solo is closed (35 max). Pro and Agency slots are currently open in Wave 3 overflow."
+                    : (waveMetrics?.soldOutMessage || "All Lifetime Access (LTD) slots have been claimed! Join standard launch waitlist.")}
+                </div>
               </div>
             </div>
             <button
               type="button"
-              onClick={() => onSelectPlan('Pro', 'Join Public Launch Waitlist')}
+              onClick={() => onSelectPlan('Pro', isLtdEnabled && isOverflowOpen ? 'Claim Overflow Spot' : 'Join Public Launch Waitlist')}
               className="px-5 py-2.5 bg-[#1d1d1f] hover:bg-black text-white rounded-full text-xs font-medium transition-all shadow-sm cursor-pointer flex-shrink-0 whitespace-nowrap active:scale-95"
             >
-              Join Launch Waitlist →
+              {isLtdEnabled && isOverflowOpen ? "Claim Overflow Spot →" : "Join Launch Waitlist →"}
             </button>
           </div>
         )}
@@ -154,7 +166,7 @@ export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan, isLtdEn
               Real-Time Wave Tracker
             </span>
           </div>
-          <WavesSection totalCount={totalCount} />
+          <WavesSection totalCount={totalCount} isLtdEnabled={isLtdEnabled} stats={stats} />
         </div>
 
         {/* 3 Wide Dynamic LTD Pricing Cards */}

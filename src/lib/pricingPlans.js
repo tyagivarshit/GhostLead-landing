@@ -3,18 +3,19 @@
  * Single source of truth for Wave 1 pricing, token allocations, modal tiers, and guarantees.
  * 
  * Wave Escalation Schedule:
- * - Wave 1 (totalCount < 30):
+ * - Wave 1 (totalCount < 30): 30 Total Slots (Solo 15 • Pro 10 • Agency 5)
  *     Solo: $79 (One-time)    | 6,000 Credits (5,000 + 1,000 Wave 1 bonus)   | Next jump: "+$20 in Wave 2 ($99)"
  *     Pro: $139 (One-time)    | 16,000 Credits (15,000 + 1,000 Wave 1 bonus) | Next jump: "+$40 in Wave 2 ($179)"
  *     Agency: $269 (One-time) | 45,000 Credits (40,000 + 5,000 Wave 1 bonus) | Next jump: "+$100 in Wave 2 ($369)"
- * - Wave 2 (30 <= totalCount < 100):
- *     Solo: $99 (One-time)    | 4,000 Credits  | Next jump: "Solo Tier Decommissioned in Wave 3"
+ * - Wave 2 (30 <= totalCount < 80): 50 Total Slots (Solo 10 • Pro 25 • Agency 15)
+ *     Solo: $99 (One-time)    | 4,000 Credits  | Next jump: "Last 10 Solo slots in Wave 3 ($99)"
  *     Pro: $179 (One-time)    | 12,500 Credits | Next jump: "+$90 in Wave 3 ($269)"
  *     Agency: $369 (One-time) | 30,000 Credits | Next jump: "+$30 in Wave 3 ($399)"
- * - Wave 3 (100 <= totalCount < 150):
- *     Solo: Closed (Decommissioned)
+ * - Wave 3 (80 <= totalCount < 150): 70 Total Slots (Solo 10 • Pro 40 • Agency 20)
+ *     Solo: $99 (One-time)    | 4,000 Credits  | Next jump: "Solo closes after 150 capped slots"
  *     Pro: $269 (One-time)    | 11,000 Credits | Next jump: "Shifts to $79/mo on launch"
  *     Agency: $399 (One-time) | 27,000 Credits | Next jump: "Shifts to $159/mo on launch"
+ * - Total Capped: 150 slots (Solo 35 max, Pro 75 max, Agency 40 max; after 150 capped slots, Solo closes while Pro/Agency can continue in Wave 3 overflow when open).
  * - Closed / SaaS (totalCount >= 150):
  *     Solo: $39 / month
  *     Pro: $79 / month
@@ -33,7 +34,7 @@ export const WAVE_SCHEDULE = {
     agency: { price: 369, anchor: 699 },
   },
   wave3: {
-    solo: { price: null, anchor: 199, decommissioned: true },
+    solo: { price: 99, anchor: 199 },
     pro: { price: 269, anchor: 349 },
     agency: { price: 399, anchor: 699 },
   },
@@ -159,8 +160,8 @@ export function getPricingPlans(totalCount = 0) {
     };
   }
 
-  // Wave 2: 30 <= totalCount < 100
-  if (count >= 30 && count < 100) {
+  // Wave 2: 30 <= totalCount < 80
+  if (count >= 30 && count < 80) {
     return {
       activeWaveTag: '[Wave 2 Active]',
       isClosed: false,
@@ -178,7 +179,7 @@ export function getPricingPlans(totalCount = 0) {
         formattedAnchorPrice: '$199',
         priceSuffix: '/ lifetime',
         subtitle: 'One-time payment • Never pay monthly',
-        nextJumpNotice: 'Solo Tier Decommissioned in Wave 3',
+        nextJumpNotice: 'Last 10 Solo slots in Wave 3 ($99)',
         ctaText: `Claim Solo Slot ($${WAVE_SCHEDULE.wave2.solo.price})`,
         creditsText: '4,000 Lifetime Verified Deliverable Prospects',
         features: [
@@ -245,8 +246,8 @@ export function getPricingPlans(totalCount = 0) {
     };
   }
 
-  // Wave 3: 100 <= totalCount < 150
-  if (count >= 100 && count < 150) {
+  // Wave 3: 80 <= totalCount < 150
+  if (count >= 80 && count < 150) {
     return {
       activeWaveTag: '[Wave 3 Active]',
       isClosed: false,
@@ -258,18 +259,24 @@ export function getPricingPlans(totalCount = 0) {
         tierKey: 'solo',
         name: 'Solo LTD',
         badge: 'Solo',
-        price: WAVE_SCHEDULE.wave2.solo.price,
-        formattedPrice: `$${WAVE_SCHEDULE.wave2.solo.price}`,
+        price: WAVE_SCHEDULE.wave3.solo.price,
+        formattedPrice: `$${WAVE_SCHEDULE.wave3.solo.price}`,
         anchorPrice: 199,
         formattedAnchorPrice: '$199',
         priceSuffix: '/ lifetime',
-        subtitle: 'Decommissioned in Wave 3',
-        nextJumpNotice: 'Solo Tier Decommissioned',
-        ctaText: 'Tier Decommissioned',
-        creditsText: 'Solo Tier Decommissioned in Wave 3',
-        disabled: true,
+        subtitle: 'One-time payment • Never pay monthly',
+        nextJumpNotice: 'Solo closes after 150 capped slots',
+        ctaText: `Claim Solo Slot ($${WAVE_SCHEDULE.wave3.solo.price})`,
+        creditsText: '4,000 Lifetime Verified Deliverable Prospects',
         features: [
-          'Solo Tier Decommissioned in Wave 3',
+          '4,000 Lifetime Verified Deliverable Prospects (Non-expiring)',
+          'In-Page LinkedIn Multi-Capture (10 profiles per view)',
+          '2 Concurrent Mailbox Probing Channels',
+          '1,000 Daily Prospect Ingestion Limit',
+          'Dynamic CSV Mapping & Ingestion Rail',
+          'Native 1-Click Exports: Instantly.ai, Smartlead, Lemlist',
+          'LinkedIn Human-Pacing Activity Meter',
+          '1 User Seat',
         ],
       },
       Pro: {

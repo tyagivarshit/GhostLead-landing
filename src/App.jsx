@@ -1633,7 +1633,12 @@ export default function App() {
       <Comparison />
 
       {/* High-urgency LTD Banner */}
-      <LtdBanner onOpenModal={openModal} />
+      <LtdBanner
+        onOpenModal={openModal}
+        isLtdEnabled={ltdReserveEnabled}
+        stats={waitlistStats}
+        waveMetrics={waveMetrics}
+      />
 
       {/* FAQ Accordion */}
       <Faq />

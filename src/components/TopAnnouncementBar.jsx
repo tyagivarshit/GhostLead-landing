@@ -3,6 +3,12 @@ import { ArrowRight, AlertCircle } from 'lucide-react';
 /**
  * Dynamic Top Announcement Bar reflecting current wave progression and slot count.
  * 
+ * Wave Breakdown:
+ * - Wave 1: 30 Total Slots (Solo 15 • Pro 10 • Agency 5)
+ * - Wave 2: 50 Total Slots (Solo 10 • Pro 25 • Agency 15)
+ * - Wave 3: 70 Total Slots (Solo 10 • Pro 40 • Agency 20)
+ * - Total Capped: 150 slots (Solo 35 max, Pro 75 max, Agency 40 max; after 150 capped slots, Solo closes while Pro/Agency can continue in Wave 3 overflow when open).
+ * 
  * - When !isClosed:
  *   - Displays active wave badge: "[Wave X] currentSlots/maxSlots claimed"
  *   - Displays dynamic progress bar: (currentSlots / maxSlots) * 100%
@@ -21,7 +27,9 @@ import { ArrowRight, AlertCircle } from 'lucide-react';
  *     isClosed: boolean,
  *     soldOutMessage?: string
  *   },
- *   onOpenModal: (tier?: string, headline?: string) => void
+ *   onOpenModal: (tier?: string, headline?: string) => void,
+ *   isLtdEnabled?: boolean,
+ *   stats?: any
  * }} props
  */
 export function TopAnnouncementBar({ waveMetrics, onOpenModal, isLtdEnabled = false, stats = null }) {
