@@ -4,12 +4,16 @@ interface WaveBadgeProps {
   href?: string;
   className?: string;
   onOpenModal?: () => void;
+  isLtdEnabled?: boolean;
+  stats?: any;
 }
 
 export default function WaveBadge({
   href = '#pricing',
   className = '',
   onOpenModal,
+  isLtdEnabled = false,
+  stats = null,
 }: WaveBadgeProps) {
   const handleClick = (e: MouseEvent<HTMLAnchorElement>) => {
     if (onOpenModal) {
@@ -18,16 +22,34 @@ export default function WaveBadge({
     }
   };
 
+  const hasNumbers =
+    isLtdEnabled &&
+    stats &&
+    typeof stats.totalReserved === 'number' &&
+    typeof stats.totalCap === 'number';
+
+  const mobileText = isLtdEnabled
+    ? hasNumbers
+      ? `Early Access • ${stats.totalReserved}/${stats.totalCap} Claimed`
+      : 'Early Access • From $79'
+    : 'Early Access • 30 Slots Left';
+
+  const middleText = isLtdEnabled
+    ? hasNumbers
+      ? `${stats.totalReserved}/${stats.totalCap} Claimed • From $79`
+      : 'Lifetime Access • From $79'
+    : '30 Slots Only • From $79';
+
   return (
     <a
       href={href}
       onClick={handleClick}
-      aria-label="Early Founder Access — 30 Slots Only • From $79. Lock $0 Spot."
+      aria-label="Early Founder Access • Lock $0 Spot."
       className={`group inline-flex items-center gap-1.5 sm:gap-2.5 px-3 sm:px-4 py-1.5 rounded-full border border-sky-200/80 bg-sky-50/80 hover:bg-sky-100/90 backdrop-blur-sm shadow-sm transition-colors duration-200 whitespace-nowrap max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${className}`.trim()}
     >
       {/* Mobile compact text (< 640px) */}
       <span className="text-xs sm:hidden font-semibold text-slate-800 tracking-tight">
-        Early Access • 30 Slots Left
+        {mobileText}
       </span>
 
       {/* Desktop left text (>= 640px) */}
@@ -40,7 +62,7 @@ export default function WaveBadge({
 
       {/* Middle text (>= 640px) */}
       <span className="hidden sm:inline text-xs sm:text-sm font-normal text-slate-600">
-        30 Slots Only • From $79
+        {middleText}
       </span>
 
       {/* Right action */}

@@ -16,6 +16,13 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { registerWaitlistUser, supabase } from './lib/supabase';
+import {
+  isLtdReserveEnabled,
+  submitReservation,
+  validateEmailFormat,
+  CONFIRMATION_MESSAGE,
+} from './lib/ltdReservation';
+import { useWaitlistStats, getTierWavePrice } from './lib/waitlistStats';
 import { calculateWaveMetrics } from './lib/waveMetrics';
 import WaveBadge from './components/WaveBadge';
 import { Pricing } from './components/Pricing';
@@ -33,7 +40,12 @@ import { PilotModal } from './components/PilotModal';
 export { Pricing, Navbar, PricingPage, LegalPolicyView, Footer, GhostIcon, AgencyPage, PilotModal };
 
 // API Base URL (defaults to production backend)
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || 'https://ghostlead.automexiaai.in';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.NEXT_PUBLIC_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || 'https://ghostlead.automexiaai.in';
+
+// Safe in-memory store for sandbox demo counter (avoids persistent storage and PII)
+const sandboxMemoryStore = new Map();
+const getSandboxStore = (key) => sandboxMemoryStore.get(key) ?? null;
+const setSandboxStore = (key, val) => { sandboxMemoryStore.set(key, String(val)); };
 
 // 6-Hour Rolling Sandbox Window
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
@@ -65,21 +77,21 @@ export default function App() {
   const [lastReset, setLastReset] = useState(() => {
     try {
       const now = Date.now();
-      const savedReset = localStorage.getItem(LAST_RESET_KEY);
+      const savedReset = getSandboxStore(LAST_RESET_KEY);
       if (savedReset !== null) {
         const parsed = parseInt(savedReset, 10);
         if (!isNaN(parsed) && parsed > 0) {
           if (now - parsed >= SIX_HOURS_MS) {
-            localStorage.setItem(CHECKS_COUNT_KEY, '0');
-            localStorage.setItem(LAST_RESET_KEY, now.toString());
+            setSandboxStore(CHECKS_COUNT_KEY, '0');
+            setSandboxStore(LAST_RESET_KEY, now.toString());
             return now;
           }
           return parsed;
         }
       }
-      const savedCount = localStorage.getItem(CHECKS_COUNT_KEY);
+      const savedCount = getSandboxStore(CHECKS_COUNT_KEY);
       if (savedCount !== null && parseInt(savedCount, 10) > 0) {
-        localStorage.setItem(LAST_RESET_KEY, now.toString());
+        setSandboxStore(LAST_RESET_KEY, now.toString());
         return now;
       }
     } catch {
@@ -91,7 +103,7 @@ export default function App() {
   const [checksCount, setChecksCount] = useState(() => {
     try {
       const now = Date.now();
-      const savedReset = localStorage.getItem(LAST_RESET_KEY);
+      const savedReset = getSandboxStore(LAST_RESET_KEY);
       if (savedReset !== null) {
         const parsedReset = parseInt(savedReset, 10);
         if (!isNaN(parsedReset) && parsedReset > 0) {
@@ -100,7 +112,7 @@ export default function App() {
           }
         }
       }
-      const saved = localStorage.getItem(CHECKS_COUNT_KEY);
+      const saved = getSandboxStore(CHECKS_COUNT_KEY);
       if (saved !== null) {
         const parsed = parseInt(saved, 10);
         if (!isNaN(parsed)) {
@@ -126,8 +138,8 @@ export default function App() {
           setChecksCount(0);
           setLastReset(now);
           try {
-            localStorage.setItem(CHECKS_COUNT_KEY, '0');
-            localStorage.setItem(LAST_RESET_KEY, now.toString());
+            setSandboxStore(CHECKS_COUNT_KEY, '0');
+            setSandboxStore(LAST_RESET_KEY, now.toString());
           } catch {
             // storage fallback
           }
@@ -149,10 +161,55 @@ export default function App() {
   const [verifyError, setVerifyError] = useState(null);
   const [verifyResult, setVerifyResult] = useState(null);
 
-  // Live Waitlist Total Count from Supabase
+  // Feature Flag: LTD Reserve Enabled (default false)
+  const ltdReserveEnabled = isLtdReserveEnabled();
+
+  // Flag True: Poll GET {API}/billing/waitlist-stats (Supabase count bypassed)
+  const { stats: waitlistStats } = useWaitlistStats({
+    isEnabled: ltdReserveEnabled,
+    apiBaseUrl: API_BASE_URL,
+  });
+
+  // Dynamic modal tiers derived from pricingPlans.js (source of truth) and reactive to per-tier active waves
+  const activeModalTiers = ltdReserveEnabled
+    ? [
+        {
+          id: 'Solo',
+          name: 'Solo',
+          anchor: `$${getTierWavePrice('solo', waitlistStats?.tiers?.solo?.wave || 1).anchor}`,
+          price: getTierWavePrice('solo', waitlistStats?.tiers?.solo?.wave || 1).price,
+          credits: '6,000 Credits',
+          soldOut: Boolean(waitlistStats?.tiers?.solo?.closed),
+        },
+        {
+          id: 'Pro',
+          name: 'Pro',
+          anchor: `$${getTierWavePrice('pro', waitlistStats?.tiers?.pro?.wave || 1).anchor}`,
+          price: getTierWavePrice('pro', waitlistStats?.tiers?.pro?.wave || 1).price,
+          credits: '16,000 Credits',
+          popular: true,
+          soldOut: Boolean(waitlistStats?.tiers?.pro?.closed && !waitlistStats?.overflow?.open),
+        },
+        {
+          id: 'Agency',
+          name: 'Agency',
+          anchor: `$${getTierWavePrice('agency', waitlistStats?.tiers?.agency?.wave || 1).anchor}`,
+          price: getTierWavePrice('agency', waitlistStats?.tiers?.agency?.wave || 1).price,
+          credits: '45,000 Credits',
+          soldOut: Boolean(waitlistStats?.tiers?.agency?.closed && !waitlistStats?.overflow?.open),
+        },
+      ]
+    : MODAL_TIERS;
+
+  // Live Waitlist Total Count from Supabase (Legacy path when flag is false)
   const [totalCount, setTotalCount] = useState(0);
 
   useEffect(() => {
+    // When flag is true, NO code path may call Supabase for waitlist counts
+    if (ltdReserveEnabled) {
+      return;
+    }
+
     let isMounted = true;
 
     async function fetchWaitlistCount() {
@@ -167,7 +224,6 @@ export default function App() {
           .select('*', { count: 'exact', head: true });
 
         if (error) {
-          console.error('[GhostLead] Waitlist count error:', error);
           if (isMounted) setTotalCount(0);
           return;
         }
@@ -175,8 +231,7 @@ export default function App() {
         if (isMounted) {
           setTotalCount(typeof count === 'number' ? count : 0);
         }
-      } catch (err) {
-        console.error('[GhostLead] Failed to fetch waitlist count:', err);
+      } catch {
         if (isMounted) setTotalCount(0);
       }
     }
@@ -186,7 +241,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [ltdReserveEnabled]);
 
   const waveMetrics = calculateWaveMetrics(totalCount);
   const pricingPlans = getPricingPlans(totalCount);
@@ -508,14 +563,14 @@ export default function App() {
       activeReset = Date.now();
       setLastReset(activeReset);
       try {
-        localStorage.setItem(LAST_RESET_KEY, activeReset.toString());
+        setSandboxStore(LAST_RESET_KEY, activeReset.toString());
       } catch {
         // storage fallback
       }
     }
 
     try {
-      localStorage.setItem(CHECKS_COUNT_KEY, newCount.toString());
+      setSandboxStore(CHECKS_COUNT_KEY, newCount.toString());
     } catch {
       // storage fallback
     }
@@ -539,26 +594,54 @@ export default function App() {
   };
 
   const handlePreRegisterSubmit = async (e) => {
-    e.preventDefault();
-    if (!emailInput.trim() || isSubmitting) return;
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (isSubmitting) return; // double-submit guard
+
+    const cleanEmail = emailInput.trim();
+    if (!cleanEmail || !validateEmailFormat(cleanEmail)) {
+      setSubmitError('Please enter a valid work email address.');
+      return;
+    }
+
+    const ltdEnabled = isLtdReserveEnabled();
 
     setIsSubmitting(true);
     setSubmitError(null);
 
-    const result = await registerWaitlistUser(emailInput, selectedTier);
+    const result = await submitReservation({
+      email: cleanEmail,
+      tier: selectedTier,
+      isEnabled: ltdEnabled,
+      legacyRegisterFn: registerWaitlistUser,
+      apiBaseUrl: API_BASE_URL,
+    });
 
     setIsSubmitting(false);
 
-    if (result.success) {
+    if (result.legacy) {
+      if (result.ok) {
+        setTotalCount((prev) => prev + 1);
+        const randomTokenNum = Math.floor(10 + Math.random() * 80);
+        const waveTag = waveMetrics.isClosed ? 'WL' : (waveMetrics.waveName || 'W1').replace(/\s+/g, '');
+        setReservationToken(`#GL-${waveTag}-0${randomTokenNum}`);
+        setIsDuplicate(Boolean(result.isDuplicate));
+        setIsSubmitted(true);
+        triggerConfettiCelebration();
+      } else {
+        setSubmitError(result.error || result.message || 'Failed to reserve your slot. Please try again.');
+      }
+      return;
+    }
+
+    // LTD Reserve (Flag = true)
+    if (result.ok) {
       setTotalCount((prev) => prev + 1);
-      const randomTokenNum = Math.floor(10 + Math.random() * 80);
-      const waveTag = waveMetrics.isClosed ? 'WL' : (waveMetrics.waveName || 'W1').replace(/\s+/g, '');
-      setReservationToken(`#GL-${waveTag}-0${randomTokenNum}`);
-      setIsDuplicate(Boolean(result.isDuplicate));
       setIsSubmitted(true);
       triggerConfettiCelebration();
     } else {
-      setSubmitError(result.error || 'Failed to reserve your slot. Please try again.');
+      // Maps solo_sold_out, sold_out, validation_error, rate_limited, server_error, timeout, network_error
+      // Note: Entered email remains in input state (emailInput is NOT cleared)
+      setSubmitError(result.message);
     }
   };
 
@@ -610,6 +693,8 @@ export default function App() {
                 waveMetrics={waveMetrics}
                 onSelectPlan={openModal}
                 onNavigateHome={(hash) => navigateTo('home', hash)}
+                isLtdEnabled={ltdReserveEnabled}
+                stats={waitlistStats}
               />
             </motion.div>
           ) : currentView === 'agency' ? (
@@ -639,7 +724,11 @@ export default function App() {
               {/* 2. TOP SCARCITY BAR (COMPACT)                             */}
               {/* ========================================================= */}
               <div className="flex justify-center py-2.5 px-4">
-                <WaveBadge onOpenModal={openModal} />
+                <WaveBadge 
+                  onOpenModal={openModal} 
+                  isLtdEnabled={ltdReserveEnabled}
+                  stats={waitlistStats}
+                />
               </div>
 
         {/* ========================================================= */}
@@ -1626,13 +1715,16 @@ export default function App() {
                       Selected Tier:
                     </label>
                     <div className="grid grid-cols-3 gap-2">
-                      {MODAL_TIERS.map((tier) => {
-                        const isCurrent = selectedTier === tier.id;
+                      {activeModalTiers.map((tier) => {
+                        const isCurrent = selectedTier.toLowerCase() === tier.id.toLowerCase();
                         return (
                           <button
                             key={tier.id}
                             type="button"
-                            onClick={() => setSelectedTier(tier.id)}
+                            onClick={() => {
+                              setSelectedTier(tier.id);
+                              setSubmitError(null);
+                            }}
                             className={`p-2 sm:p-2.5 rounded-xl text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[92px] ${
                               isCurrent
                                 ? 'border-2 border-blue-600 bg-blue-50/50 shadow-sm ring-1 ring-blue-500/20'
@@ -1640,7 +1732,11 @@ export default function App() {
                             }`}
                           >
                             <div className="w-full">
-                              {tier.popular ? (
+                              {tier.soldOut ? (
+                                <span className="text-[10px] font-semibold text-rose-600 block leading-tight mb-0.5">
+                                  Sold Out
+                                </span>
+                              ) : tier.popular ? (
                                 <span className="text-[10px] font-semibold text-blue-600 block leading-tight mb-0.5">
                                   Most Popular
                                 </span>
@@ -1691,10 +1787,16 @@ export default function App() {
                         required
                         disabled={isSubmitting}
                         value={emailInput}
-                        onChange={(e) => setEmailInput(e.target.value)}
+                        onChange={(e) => {
+                          setEmailInput(e.target.value);
+                          if (submitError) setSubmitError(null);
+                        }}
                         placeholder="founder@company.com"
                         className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm text-slate-900 placeholder:text-slate-400 transition-all disabled:bg-slate-100 disabled:text-slate-400 font-sans"
                       />
+                      <p className="text-[11px] text-slate-400 mt-1">
+                        Please enter a valid work email address (e.g. name@company.com)
+                      </p>
                     </div>
 
                     <button 
@@ -1708,7 +1810,7 @@ export default function App() {
                           <span>Securing Your Slot...</span>
                         </span>
                       ) : (
-                        <span>Lock Pre-Booking (${MODAL_TIERS.find((t) => t.id === selectedTier)?.price || 139}) →</span>
+                        <span>Lock Pre-Booking (${activeModalTiers.find((t) => t.id.toLowerCase() === selectedTier.toLowerCase())?.price || 139}) →</span>
                       )}
                     </button>
                   </form>
@@ -1723,8 +1825,86 @@ export default function App() {
                     <span>Private invite sent before public drop</span>
                   </div>
                 </>
+              ) : isLtdReserveEnabled() ? (
+                /* Instant Confirmation Screen (LTD Reserve - behind flag) */
+                <div className="relative text-center py-2 sm:py-4">
+                  <button 
+                    type="button"
+                    onClick={() => { setIsModalOpen(false); setIsSubmitted(false); }}
+                    className="absolute -top-1 -right-1 text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                    aria-label="Close modal"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+
+                  <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3 border border-emerald-100">
+                    <CheckCircle2 className="w-7 h-7" />
+                  </div>
+
+                  <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+                    Slot Reserved!
+                  </h3>
+                  
+                  <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
+                    {CONFIRMATION_MESSAGE}
+                  </p>
+
+                  <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left text-slate-700 space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Selected Tier:</span>
+                      <span className="font-semibold text-blue-600">
+                        {activeModalTiers.find((t) => t.id.toLowerCase() === selectedTier.toLowerCase())?.name || selectedTier} (${activeModalTiers.find((t) => t.id.toLowerCase() === selectedTier.toLowerCase())?.price || 139} Lifetime)
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Status:</span>
+                      <span className="font-semibold text-emerald-600">Confirmation Email Sent</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Due Today:</span>
+                      <span className="font-semibold text-slate-900">$0 due today</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 pt-5 border-t border-slate-200">
+                    <p className="text-sm text-slate-500 text-center">
+                      Stay in the loop with early rollouts & deliverability updates:
+                    </p>
+                    <div className="mt-4 flex flex-col sm:flex-row gap-3">
+                      <a
+                        href="https://x.com/GhostLeadHQ"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                      >
+                        <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                        </svg>
+                        Follow @GhostLeadHQ
+                      </a>
+                      <a
+                        href="https://www.linkedin.com/company/ghostlead"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                      >
+                        <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
+                        </svg>
+                        Follow on LinkedIn
+                      </a>
+                    </div>
+                  </div>
+
+                  <button 
+                    onClick={() => { setIsModalOpen(false); setIsSubmitted(false); }}
+                    className="mt-5 w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition-all shadow-md shadow-blue-500/20 cursor-pointer active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                  >
+                    Done & Return to Site
+                  </button>
+                </div>
               ) : (
-                /* Instant Confirmation Screen */
+                /* Instant Confirmation Screen (Legacy waitlist) */
                 <div className="relative text-center py-2 sm:py-4">
                   <button 
                     type="button"
@@ -1760,7 +1940,7 @@ export default function App() {
                   <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left text-slate-700 space-y-2">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Selected Tier:</span>
-                      <span className="font-semibold text-blue-600">{selectedTier} (${MODAL_TIERS.find((t) => t.id === selectedTier)?.price || 139} {pricingPlans.isClosed ? 'Monthly' : 'Lifetime'})</span>
+                      <span className="font-semibold text-blue-600">{selectedTier} (${MODAL_TIERS.find((t) => t.id.toLowerCase() === selectedTier.toLowerCase())?.price || MODAL_TIERS.find((t) => t.id === selectedTier)?.price || 139} {pricingPlans.isClosed ? 'Monthly' : 'Lifetime'})</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Contact Email:</span>

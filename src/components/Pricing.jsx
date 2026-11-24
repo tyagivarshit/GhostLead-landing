@@ -1,5 +1,6 @@
 import { Check, Sparkles, ShieldCheck } from 'lucide-react';
 import { getPricingPlans } from '../lib/pricingPlans';
+import { getTierWavePrice } from '../lib/waitlistStats';
 
 /**
  * Dynamic Pricing Cards Component displaying Non-Expiring LTD Token Stack with Wave-based price escalation.
@@ -7,10 +8,12 @@ import { getPricingPlans } from '../lib/pricingPlans';
  * @param {{
  *   totalCount?: number,
  *   onSelectPlan?: (tier: 'Solo' | 'Pro' | 'Agency' | 'Starter') => void,
- *   onOpenModal?: (tier: 'Solo' | 'Pro' | 'Agency' | 'Starter') => void
+ *   onOpenModal?: (tier: 'Solo' | 'Pro' | 'Agency' | 'Starter') => void,
+ *   isLtdEnabled?: boolean,
+ *   stats?: any
  * }} props
  */
-export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal }) {
+export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal, isLtdEnabled = false, stats = null }) {
   const plansData = getPricingPlans(totalCount);
   const { activeWaveTag, isClosed, Starter, Pro, Agency, guarantees, creditLabel, fairUseNote } = plansData;
 
@@ -21,6 +24,48 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal }) {
       onOpenModal(tierId);
     }
   };
+
+  // Flag True: per-tier active waves and prices from pricingPlans.js
+  const soloWave = isLtdEnabled ? stats?.tiers?.solo?.wave || 1 : 1;
+  const soloInfo = isLtdEnabled ? getTierWavePrice('solo', soloWave) : null;
+  const soloClosed = isLtdEnabled ? Boolean(stats?.tiers?.solo?.closed) : false;
+  const soloRemaining = isLtdEnabled ? stats?.tiers?.solo?.remaining : null;
+
+  const proWave = isLtdEnabled ? stats?.tiers?.pro?.wave || 1 : 1;
+  const proInfo = isLtdEnabled ? getTierWavePrice('pro', proWave) : null;
+  const proClosed = isLtdEnabled ? Boolean(stats?.tiers?.pro?.closed) : false;
+  const proRemaining = isLtdEnabled ? stats?.tiers?.pro?.remaining : null;
+
+  const agencyWave = isLtdEnabled ? stats?.tiers?.agency?.wave || 1 : 1;
+  const agencyInfo = isLtdEnabled ? getTierWavePrice('agency', agencyWave) : null;
+  const agencyClosed = isLtdEnabled ? Boolean(stats?.tiers?.agency?.closed) : false;
+  const agencyRemaining = isLtdEnabled ? stats?.tiers?.agency?.remaining : null;
+
+  const isOverflowOpen = isLtdEnabled ? Boolean(stats?.overflow?.open) : false;
+
+  const starterPrice = isLtdEnabled ? (soloInfo?.price != null ? `$${soloInfo.price}` : Starter.formattedPrice) : Starter.formattedPrice;
+  const starterAnchor = isLtdEnabled ? (soloInfo?.anchor ? `$${soloInfo.anchor}` : Starter.formattedAnchorPrice) : Starter.formattedAnchorPrice;
+  const starterCta = isLtdEnabled
+    ? soloClosed
+      ? 'Sold Out'
+      : `Claim Solo Slot (${starterPrice})`
+    : Starter.ctaText;
+
+  const proPrice = isLtdEnabled ? (proInfo?.price != null ? `$${proInfo.price}` : Pro.formattedPrice) : Pro.formattedPrice;
+  const proAnchor = isLtdEnabled ? (proInfo?.anchor ? `$${proInfo.anchor}` : Pro.formattedAnchorPrice) : Pro.formattedAnchorPrice;
+  const proCta = isLtdEnabled
+    ? proClosed && !isOverflowOpen
+      ? 'Sold Out'
+      : `Claim Pro Slot (${proPrice})`
+    : Pro.ctaText;
+
+  const agencyPrice = isLtdEnabled ? (agencyInfo?.price != null ? `$${agencyInfo.price}` : Agency.formattedPrice) : Agency.formattedPrice;
+  const agencyAnchor = isLtdEnabled ? (agencyInfo?.anchor ? `$${agencyInfo.anchor}` : Agency.formattedAnchorPrice) : Agency.formattedAnchorPrice;
+  const agencyCta = isLtdEnabled
+    ? agencyClosed && !isOverflowOpen
+      ? 'Sold Out'
+      : `Claim Agency Slot (${agencyPrice})`
+    : Agency.ctaText;
 
   return (
     <div>
@@ -35,24 +80,42 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal }) {
             <div className="flex justify-between items-center gap-2">
               <span className="text-xl font-semibold text-[#1d1d1f]">{Starter.name}</span>
               <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-[#6e6e73] border border-black/[0.04] inline-flex items-center gap-1.5 flex-shrink-0">
-                {!isClosed && (
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                  </span>
+                {isLtdEnabled ? (
+                  soloClosed ? (
+                    <span className="text-rose-600 font-semibold">Sold Out</span>
+                  ) : soloRemaining != null ? (
+                    <>
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                      </span>
+                      <span>{soloRemaining} left in Wave {soloWave}</span>
+                    </>
+                  ) : (
+                    <span>Wave 1 Active</span>
+                  )
+                ) : (
+                  <>
+                    {!isClosed && (
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                      </span>
+                    )}
+                    {activeWaveTag}
+                  </>
                 )}
-                {activeWaveTag}
               </span>
             </div>
             
             <div className="mt-4 flex items-baseline gap-1.5">
-              {Starter.formattedAnchorPrice && (
+              {starterAnchor && (
                 <span className="line-through text-slate-400 text-sm font-medium mr-2">
-                  {Starter.formattedAnchorPrice}
+                  {starterAnchor}
                 </span>
               )}
               <span className="text-4xl sm:text-5xl font-semibold text-[#1d1d1f]">
-                {Starter.formattedPrice}
+                {starterPrice}
               </span>
               <span className="text-[#86868b] text-sm font-medium">
                 {Starter.priceSuffix}
@@ -124,11 +187,11 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal }) {
 
           <button 
             type="button"
-            disabled={Starter.disabled}
+            disabled={isLtdEnabled ? soloClosed : Starter.disabled}
             onClick={() => handleSelect('Solo')}
             className="w-full mt-7 cursor-pointer flex items-center justify-center bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 font-semibold py-3 px-6 rounded-xl transition-all duration-200 border border-slate-200/80 active:scale-[0.99]"
           >
-            {Starter.ctaText}
+            {starterCta}
           </button>
         </div>
 
@@ -147,24 +210,44 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal }) {
             <div className="flex justify-between items-center gap-2">
               <span className="text-xl font-semibold text-[#1d1d1f]">{Pro.name}</span>
               <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full text-blue-600 bg-blue-50 border border-blue-200 inline-flex items-center gap-1.5 flex-shrink-0">
-                {!isClosed && (
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                  </span>
+                {isLtdEnabled ? (
+                  proClosed ? (
+                    <span className={isOverflowOpen ? "text-amber-700 font-semibold" : "text-rose-600 font-semibold"}>
+                      {isOverflowOpen ? "Overflow Open" : "Sold Out"}
+                    </span>
+                  ) : proRemaining != null ? (
+                    <>
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                      </span>
+                      <span>{proRemaining} left in Wave {proWave}</span>
+                    </>
+                  ) : (
+                    <span>Wave 1 Active</span>
+                  )
+                ) : (
+                  <>
+                    {!isClosed && (
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                      </span>
+                    )}
+                    {activeWaveTag}
+                  </>
                 )}
-                {activeWaveTag}
               </span>
             </div>
             
             <div className="mt-4 flex items-baseline gap-1.5">
-              {Pro.formattedAnchorPrice && (
+              {proAnchor && (
                 <span className="line-through text-slate-400 text-sm font-medium mr-2">
-                  {Pro.formattedAnchorPrice}
+                  {proAnchor}
                 </span>
               )}
               <span className="text-4xl sm:text-5xl font-semibold text-[#1d1d1f]">
-                {Pro.formattedPrice}
+                {proPrice}
               </span>
               <span className="text-[#86868b] text-sm font-medium">
                 {Pro.priceSuffix}
@@ -247,10 +330,11 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal }) {
 
           <button 
             type="button"
+            disabled={isLtdEnabled ? (proClosed && !isOverflowOpen) : false}
             onClick={() => handleSelect('Pro')}
-            className="w-full mt-7 cursor-pointer flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-xl transition-all duration-200 shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+            className="w-full mt-7 cursor-pointer flex items-center justify-center bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 px-6 rounded-xl transition-all duration-200 shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
           >
-            {Pro.ctaText}
+            {proCta}
           </button>
         </div>
 
@@ -263,24 +347,44 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal }) {
             <div className="flex justify-between items-center gap-2">
               <span className="text-xl font-semibold text-[#1d1d1f]">{Agency.name}</span>
               <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-[#6e6e73] border border-black/[0.04] inline-flex items-center gap-1.5 flex-shrink-0">
-                {!isClosed && (
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-                  </span>
+                {isLtdEnabled ? (
+                  agencyClosed ? (
+                    <span className={isOverflowOpen ? "text-amber-700 font-semibold" : "text-rose-600 font-semibold"}>
+                      {isOverflowOpen ? "Overflow Open" : "Sold Out"}
+                    </span>
+                  ) : agencyRemaining != null ? (
+                    <>
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                      </span>
+                      <span>{agencyRemaining} left in Wave {agencyWave}</span>
+                    </>
+                  ) : (
+                    <span>Wave 1 Active</span>
+                  )
+                ) : (
+                  <>
+                    {!isClosed && (
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                      </span>
+                    )}
+                    {activeWaveTag}
+                  </>
                 )}
-                {activeWaveTag}
               </span>
             </div>
             
             <div className="mt-4 flex items-baseline gap-1.5">
-              {Agency.formattedAnchorPrice && (
+              {agencyAnchor && (
                 <span className="line-through text-slate-400 text-sm font-medium mr-2">
-                  {Agency.formattedAnchorPrice}
+                  {agencyAnchor}
                 </span>
               )}
               <span className="text-4xl sm:text-5xl font-semibold text-[#1d1d1f]">
-                {Agency.formattedPrice}
+                {agencyPrice}
               </span>
               <span className="text-[#86868b] text-sm font-medium">
                 {Agency.priceSuffix}
@@ -363,10 +467,11 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal }) {
 
           <button 
             type="button"
+            disabled={isLtdEnabled ? (agencyClosed && !isOverflowOpen) : false}
             onClick={() => handleSelect('Agency')}
-            className="w-full mt-7 cursor-pointer flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-3 px-6 rounded-xl transition-all duration-200 border border-slate-200/80 active:scale-[0.99]"
+            className="w-full mt-7 cursor-pointer flex items-center justify-center bg-slate-100 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 font-semibold py-3 px-6 rounded-xl transition-all duration-200 border border-slate-200/80 active:scale-[0.99]"
           >
-            {Agency.ctaText}
+            {agencyCta}
           </button>
         </div>
 

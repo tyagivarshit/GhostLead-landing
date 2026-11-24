@@ -25,7 +25,38 @@ import { WavesSection } from './WavesSection';
  *   onNavigateHome?: (hash?: string) => void
  * }} props
  */
-export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan }) {
+export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan, isLtdEnabled = false, stats = null }) {
+  const hasValidNumbers =
+    isLtdEnabled &&
+    stats &&
+    typeof stats.totalReserved === 'number' &&
+    typeof stats.totalCap === 'number';
+
+  const isAllCappedReserved = hasValidNumbers && stats.totalReserved >= stats.totalCap;
+  const isOverflowOpen = Boolean(stats?.overflow?.open);
+
+  const pillLeftText = isLtdEnabled
+    ? isAllCappedReserved
+      ? isOverflowOpen
+        ? "All Capped Slots Reserved — Overflow Open for Pro & Agency"
+        : "All LTD Slots Claimed — Sold Out"
+      : hasValidNumbers
+      ? `${stats.totalReserved} of ${stats.totalCap} Reserved • Strict Wave Release`
+      : "Strict Scarcity Wave Release • Early Founder Access"
+    : waveMetrics.isClosed
+    ? "All 150 LTD Slots Claimed — Public Waitlist Active"
+    : `Strict Scarcity Wave Release • ${waveMetrics.waveName} Active`;
+
+  const pillRightText = isLtdEnabled
+    ? isAllCappedReserved
+      ? "Shifting to SaaS"
+      : hasValidNumbers
+      ? `${stats.totalCap} Account Lifetime Cap`
+      : "Lifetime Access"
+    : waveMetrics.isClosed
+    ? "Shifting to SaaS"
+    : "Strict 150 Account Lifetime Cap";
+
   return (
     <div className="w-full max-w-full text-[#1d1d1f]">
       {/* Hero Header for Dedicated Pricing View */}
@@ -39,15 +70,9 @@ export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan }) {
           className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/[0.04] border border-black/[0.04] text-[#6e6e73] text-xs font-semibold mb-5 shadow-2xs"
         >
           <Flame className="w-4 h-4 text-amber-500 fill-amber-500 animate-pulse flex-shrink-0" />
-          <span>
-            {waveMetrics.isClosed 
-              ? "All 150 LTD Slots Claimed — Public Waitlist Active" 
-              : `Strict Scarcity Wave Release • ${waveMetrics.waveName} Active`}
-          </span>
+          <span>{pillLeftText}</span>
           <span className="hidden sm:inline text-black/[0.1]">•</span>
-          <span className="hidden sm:inline font-medium text-[#1d1d1f]">
-            {waveMetrics.isClosed ? "Shifting to SaaS" : "Strict 150 Account Lifetime Cap"}
-          </span>
+          <span className="hidden sm:inline font-medium text-[#1d1d1f]">{pillRightText}</span>
         </motion.div>
 
         {/* Primary Page Headline */}
@@ -134,7 +159,13 @@ export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan }) {
 
         {/* 3 Wide Dynamic LTD Pricing Cards */}
         <div className="relative">
-          <Pricing totalCount={totalCount} onSelectPlan={onSelectPlan} onOpenModal={onSelectPlan} />
+          <Pricing 
+            totalCount={totalCount} 
+            onSelectPlan={onSelectPlan} 
+            onOpenModal={onSelectPlan} 
+            isLtdEnabled={isLtdEnabled} 
+            stats={stats} 
+          />
         </div>
 
         {/* Public Launch Transition Notice */}
