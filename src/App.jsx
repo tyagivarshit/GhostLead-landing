@@ -643,11 +643,11 @@ export default function App() {
     const nameInput = (overrideName !== null ? overrideName : findFullName) || '';
     const domainInput = (overrideDomain !== null ? overrideDomain : findDomain) || '';
 
-    const cleanName = nameInput.trim();
+    const trimmedName = nameInput.trim();
     const cleanDomain = sanitizeDomainInput(domainInput);
 
-    if (!cleanName) {
-      setEmailError('Please enter a full name (e.g. Patrick Collison).');
+    if (!trimmedName) {
+      setEmailError('Please enter a name (e.g. Varshit or Patrick Collison).');
       return;
     }
 
@@ -674,7 +674,7 @@ export default function App() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          fullName: cleanName,
+          fullName: trimmedName,
           domain: cleanDomain,
         }),
       });
@@ -707,9 +707,9 @@ export default function App() {
       } else if (res?.status === 400 || errorCode === 'invalid_name' || errorCode === 'invalid_domain') {
         setEmailError(
           serverMessage ||
-            (errorCode === 'invalid_name'
-              ? 'Please provide a valid full name.'
-              : 'Please provide a valid company domain.')
+            (errorCode === 'invalid_domain'
+              ? 'Please provide a valid company domain.'
+              : 'Please provide a valid name.')
         );
       } else {
         setEmailError(serverMessage || 'Could not reach the email discovery service.');
@@ -754,27 +754,6 @@ export default function App() {
     setFindDomain(presetDomain);
     setEmailError(null);
     handleFindEmail(null, presetName, presetDomain);
-  };
-
-  const getCandidateEmail = (c) => {
-    if (!c) return '';
-    if (typeof c === 'string') return c;
-    return c.email || '';
-  };
-
-  const getCandidatePattern = (c, index, resultObj) => {
-    if (typeof c === 'object' && c !== null) {
-      if (c.pattern) return c.pattern;
-      if (c.tag) return c.tag;
-      if (c.type) return c.type;
-    }
-    if (Array.isArray(resultObj?.patternOrder) && resultObj.patternOrder[index]) {
-      return resultObj.patternOrder[index];
-    }
-    if (typeof resultObj?.patternOrder === 'string' && index === 0) {
-      return resultObj.patternOrder;
-    }
-    return index === 0 ? 'first.last' : 'pattern';
   };
 
   const handlePreRegisterSubmit = async (e) => {
@@ -1031,6 +1010,14 @@ export default function App() {
                   </button>
                   <button
                     type="button"
+                    onClick={() => handleFindEmailPreset('Varshit', 'automexiaai.in')}
+                    disabled={isLimitReached || isFindingEmail}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  >
+                    Varshit · automexiaai.in
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleFindEmailPreset('Brian Chesky', 'airbnb.com')}
                     disabled={isLimitReached || isFindingEmail}
                     className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
@@ -1084,7 +1071,7 @@ export default function App() {
               <form onSubmit={handleFindEmail} className="mt-3.5 flex flex-col sm:flex-row gap-2.5 sm:gap-3 relative z-10">
                 <div className="flex-1 min-w-0">
                   <label className="block text-[11px] font-semibold text-[#86868b] uppercase tracking-wider mb-1">
-                    Full Name
+                    Name (Single or Full)
                   </label>
                   <div className="relative border border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl bg-slate-100/70 focus-within:bg-white transition-all">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -1092,7 +1079,7 @@ export default function App() {
                     </div>
                     <input 
                       type="text" 
-                      placeholder="e.g. Patrick Collison"
+                      placeholder="e.g. Varshit or Patrick Collison"
                       value={findFullName}
                       onChange={(e) => {
                         setFindFullName(e.target.value);
@@ -1236,7 +1223,7 @@ export default function App() {
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-black/[0.04] text-[10px] font-semibold text-[#86868b] uppercase tracking-wider">
                         <span>Pattern Intelligence Radar</span>
-                        <span className="text-blue-600 animate-pulse">Generating email candidates...</span>
+                        <span className="text-blue-600 animate-pulse">Verifying email address...</span>
                       </div>
 
                       <div className="p-2.5 rounded-xl border bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs flex items-center justify-between text-xs">
@@ -1258,24 +1245,25 @@ export default function App() {
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="text-base flex-shrink-0">⚙️</span>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: Pattern Recognition &amp; Candidate Generation</div>
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: Pattern Discovery &amp; Deliverability Check</div>
                             <div className="text-[11px] text-[#86868b] truncate">
-                              Constructing probable corporate email patterns
+                              Testing email patterns and MX mailbox response
                             </div>
                           </div>
                         </div>
                         <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-full flex-shrink-0 animate-pulse">
-                          <RefreshCw className="w-3 h-3 animate-spin" /> Matching...
+                          <RefreshCw className="w-3 h-3 animate-spin" /> Verifying...
                         </span>
                       </div>
                     </motion.div>
                   ) : emailResult && emailResult.ok ? (
                     (() => {
-                      const emailCandidates = Array.isArray(emailResult.candidates) ? emailResult.candidates : [];
-                      const topCandidate = emailCandidates[0];
-                      const remainingCandidates = emailCandidates.slice(1);
-                      const topCandidateEmail = getCandidateEmail(topCandidate);
-                      const topCandidatePattern = getCandidatePattern(topCandidate, 0, emailResult);
+                      const isCatchAll = emailResult.deliverability === 'catch_all';
+                      const isDeliverable = Boolean(emailResult.found && emailResult.email && !isCatchAll);
+                      const isUndeliverable = !isCatchAll && !isDeliverable;
+
+                      const targetName = emailResult.fullName || findFullName;
+                      const targetDomain = emailResult.domain || findDomain;
 
                       return (
                         <motion.div 
@@ -1295,48 +1283,65 @@ export default function App() {
                               <div className="min-w-0">
                                 <span className="text-[10px] font-semibold text-[#86868b] uppercase tracking-wider block">Target Contact</span>
                                 <span className="font-semibold text-[#1d1d1f] text-base sm:text-lg truncate block">
-                                  {emailResult.fullName || findFullName}{' '}
-                                  <span className="text-slate-400 font-normal text-sm font-mono">@{emailResult.domain || findDomain}</span>
+                                  {targetName}{' '}
+                                  <span className="text-slate-400 font-normal text-sm font-mono">@{targetDomain}</span>
                                 </span>
                               </div>
                             </div>
 
                             <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 border border-blue-200/60 text-blue-700 shadow-2xs">
-                                <Sparkles className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
-                                Pattern Match
-                              </span>
-                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 border border-purple-200/60 text-purple-700 shadow-2xs">
-                                Generated Email Candidates
-                              </span>
+                              {emailResult.pattern && (
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 border border-blue-200/60 text-blue-700 shadow-2xs font-mono">
+                                  <Sparkles className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
+                                  <span>{emailResult.pattern}</span>
+                                </span>
+                              )}
+                              {isDeliverable ? (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 border border-emerald-200/60 text-emerald-700 shadow-2xs">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
+                                  <span>SMTP Verified</span>
+                                  <span className="text-emerald-400 font-normal">·</span>
+                                  <span className="font-mono text-[11px] font-medium text-emerald-800">deliverable</span>
+                                </span>
+                              ) : isCatchAll ? (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 border border-amber-200/60 text-amber-800 shadow-2xs">
+                                  <AlertCircle className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
+                                  <span>Catch-All Domain</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 border border-slate-200/70 text-slate-700 shadow-2xs">
+                                  <X className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+                                  <span>Not found / Undeliverable</span>
+                                </span>
+                              )}
                             </div>
                           </div>
 
-                          {/* Top Matched Candidate */}
-                          {topCandidate ? (
-                            <div className="bg-gradient-to-br from-slate-50/90 via-blue-50/30 to-indigo-50/20 border border-blue-200/60 rounded-xl p-4 sm:p-4.5 shadow-xs">
+                          {/* 1. DELIVERABLE / FOUND STATE */}
+                          {isDeliverable && (
+                            <div className="bg-gradient-to-br from-slate-50/90 via-emerald-50/20 to-blue-50/20 border border-emerald-200/60 rounded-xl p-4 sm:p-4.5 shadow-xs">
                               <div className="flex items-center justify-between gap-2 mb-2">
-                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-700 uppercase tracking-wider">
-                                  <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                                  <span>Top Matched Candidate</span>
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span>Verified Email Address</span>
                                 </div>
-                                {topCandidatePattern && (
+                                {emailResult.pattern && (
                                   <span className="font-mono text-[11px] bg-blue-100/80 text-blue-800 px-2.5 py-0.5 rounded-full font-semibold border border-blue-200/60 shadow-2xs">
-                                    {topCandidatePattern}
+                                    Pattern: {emailResult.pattern}
                                   </span>
                                 )}
                               </div>
 
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                                 <div className="font-mono text-base sm:text-lg font-bold text-slate-900 break-all select-all">
-                                  {topCandidateEmail}
+                                  {emailResult.email}
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => handleCopyEmail(topCandidateEmail)}
+                                  onClick={() => handleCopyEmail(emailResult.email)}
                                   className="self-start sm:self-center inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs transition-all active:scale-95 cursor-pointer flex-shrink-0"
                                 >
-                                  {copiedEmail === topCandidateEmail ? (
+                                  {copiedEmail === emailResult.email ? (
                                     <>
                                       <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
                                       <span className="text-emerald-700">Copied!</span>
@@ -1350,64 +1355,125 @@ export default function App() {
                                 </button>
                               </div>
                             </div>
-                          ) : (
-                            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-xs text-slate-500">
-                              No email candidate patterns generated for this domain.
-                            </div>
                           )}
 
-                          {/* Remaining Generated Candidate Patterns */}
-                          {remainingCandidates.length > 0 && (
-                            <div>
-                              <div className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider mb-2">
-                                Alternative Candidate Patterns ({remainingCandidates.length})
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {remainingCandidates.map((c, idx) => {
-                                  const email = getCandidateEmail(c);
-                                  const pattern = getCandidatePattern(c, idx + 1, emailResult);
-                                  const isCopied = copiedEmail === email;
-                                  return (
-                                    <div 
-                                      key={`${email}-${idx}`}
-                                      className="bg-slate-50/70 border border-slate-200/80 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 shadow-2xs hover:bg-slate-50 transition-colors"
-                                    >
-                                      <div className="min-w-0 flex-1">
-                                        <div className="font-mono text-xs font-medium text-slate-800 truncate select-all">
-                                          {email}
-                                        </div>
-                                        {pattern && (
-                                          <span className="font-mono text-[10px] text-slate-500 bg-white px-1.5 py-0.5 rounded border border-black/[0.04] inline-block mt-0.5">
-                                            {pattern}
-                                          </span>
-                                        )}
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCopyEmail(email)}
-                                        title="Copy email to clipboard"
-                                        className="p-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex-shrink-0 active:scale-95"
-                                      >
-                                        {isCopied ? (
-                                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                        ) : (
-                                          <Copy className="w-3.5 h-3.5" />
-                                        )}
-                                      </button>
+                          {/* 2. CATCH-ALL STATE */}
+                          {isCatchAll && (
+                            <div className="space-y-3">
+                              {emailResult.email && (
+                                <div className="bg-gradient-to-br from-amber-50/70 via-slate-50/60 to-white border border-amber-200/70 rounded-xl p-4 shadow-xs">
+                                  <div className="flex items-center justify-between gap-2 mb-2">
+                                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 uppercase tracking-wider">
+                                      <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                                      <span>Candidate Pattern Match</span>
                                     </div>
-                                  );
-                                })}
+                                    {emailResult.pattern && (
+                                      <span className="font-mono text-[11px] bg-amber-100/80 text-amber-900 px-2.5 py-0.5 rounded-full font-semibold border border-amber-200/60 shadow-2xs">
+                                        Pattern: {emailResult.pattern}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                                    <div className="font-mono text-base sm:text-lg font-bold text-slate-900 break-all select-all">
+                                      {emailResult.email}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyEmail(emailResult.email)}
+                                      className="self-start sm:self-center inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs transition-all active:scale-95 cursor-pointer flex-shrink-0"
+                                    >
+                                      {copiedEmail === emailResult.email ? (
+                                        <>
+                                          <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                                          <span className="text-emerald-700">Copied!</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Copy className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+                                          <span>Copy Email</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Clear Catch-All Notice Card */}
+                              <div className="p-4 sm:p-5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-amber-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
+                                <div className="flex items-start gap-3 min-w-0">
+                                  <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 flex-shrink-0 mt-0.5">
+                                    <AlertCircle className="w-4 h-4" />
+                                  </div>
+                                  <div className="text-xs sm:text-sm leading-relaxed min-w-0">
+                                    <div className="font-bold text-amber-900 text-xs uppercase tracking-wider mb-0.5">
+                                      Catch-All Domain Notice
+                                    </div>
+                                    <p className="text-amber-950 font-medium">
+                                      <strong className="font-mono font-semibold">{targetDomain}</strong> is a catch-all domain, so single-mailbox deliverability cannot be guaranteed.
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => openModal('Pro')}
+                                  className="w-full sm:w-auto flex-shrink-0 bg-amber-600 hover:bg-amber-500 text-white font-medium px-4 py-2 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 text-xs font-semibold"
+                                >
+                                  <span>Verify / Export in GhostLead →</span>
+                                </button>
                               </div>
                             </div>
                           )}
 
-                          {/* Extension Trust Callout Banner (Option A Honest Copy) */}
+                          {/* 3. UNDELIVERABLE / NOT FOUND STATE */}
+                          {isUndeliverable && (
+                            <div className="p-6 sm:p-7 rounded-xl bg-slate-50/90 border border-slate-200/80 text-center flex flex-col items-center justify-center">
+                              <div className="w-11 h-11 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mb-3">
+                                <X className="w-5 h-5 text-slate-500" />
+                              </div>
+                              <h3 className="text-sm sm:text-base font-semibold text-slate-900">
+                                Not found / Undeliverable
+                              </h3>
+                              <p className="mt-1.5 text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
+                                No active mailbox could be verified for <strong className="text-slate-700">{targetName}</strong> at <span className="font-mono text-slate-700 font-medium">{targetDomain}</span>. The mail server reported candidate addresses as undeliverable.
+                              </p>
+                              <div className="mt-4 flex flex-wrap gap-2 justify-center">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSandboxTab('domain-lookup');
+                                    setDomain(targetDomain);
+                                    handleDemoVerify(null, targetDomain);
+                                  }}
+                                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 transition-all cursor-pointer flex items-center gap-1.5"
+                                >
+                                  <Globe className="w-3.5 h-3.5" />
+                                  <span>Inspect Domain Infrastructure</span>
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Extension & Export Footer Trust Banner */}
                           <div className="mt-2 pt-4 border-t border-black/[0.06] flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-slate-50/50 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 p-5 sm:p-6 rounded-b-2xl">
                             <div className="flex items-start gap-2.5 max-w-xl text-xs text-[#6e6e73] leading-relaxed">
-                              <ChromeIcon className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
+                              <ShieldCheck className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
                               <p>
-                                <strong className="text-[#1d1d1f] font-semibold">Generated pattern candidates.</strong>{' '}
-                                Verify active deliverability via live SMTP handshake and export enriched contacts directly inside the GhostLead Dashboard &amp; Chrome Extension.
+                                {isDeliverable ? (
+                                  <>
+                                    <strong className="text-[#1d1d1f] font-semibold">100% SMTP Handshake Verified.</strong>{' '}
+                                    Active mailbox verified at source. Export enriched leads directly inside the GhostLead Dashboard &amp; Chrome Extension.
+                                  </>
+                                ) : isCatchAll ? (
+                                  <>
+                                    <strong className="text-[#1d1d1f] font-semibold">Catch-all domains require deep verification.</strong>{' '}
+                                    Use GhostLead&apos;s multi-signal scoring engine to safely verify and export contacts on catch-all servers.
+                                  </>
+                                ) : (
+                                  <>
+                                    <strong className="text-[#1d1d1f] font-semibold">GhostLead protects your domain reputation.</strong>{' '}
+                                    Dead and undeliverable mailboxes never consume your sending credits or trigger ISP bounce penalties.
+                                  </>
+                                )}
                               </p>
                             </div>
                             <button
@@ -1456,10 +1522,10 @@ export default function App() {
                     <div key="email-idle-prompt" className="border border-dashed border-slate-200 rounded-2xl p-8 bg-slate-50/50 text-center">
                       <Sparkles className="h-6 w-6 text-slate-400 mx-auto mb-3" aria-hidden="true" />
                       <p className="text-sm font-semibold text-slate-700">
-                        Find professional email addresses by pattern
+                        Find &amp; verify professional email addresses
                       </p>
                       <p className="mt-1 text-sm text-slate-500">
-                        Enter any decision maker&apos;s name and corporate domain to generate high-probability email patterns instantly.
+                        Enter any contact&apos;s name (single or full) and corporate domain to discover and verify mailbox deliverability.
                       </p>
                     </div>
                   )
