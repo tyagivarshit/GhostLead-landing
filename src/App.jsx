@@ -13,6 +13,8 @@ import {
   Clock,
   Server,
   Globe,
+  User,
+  Copy,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { registerWaitlistUser, supabase } from './lib/supabase';
@@ -73,6 +75,13 @@ function ChromeIcon({ className = "w-6 h-6" }) {
 export default function App() {
   // Sandbox State
   const [domain, setDomain] = useState('automexiaai.in');
+  const [sandboxTab, setSandboxTab] = useState('find-email');
+  const [findFullName, setFindFullName] = useState('Patrick Collison');
+  const [findDomain, setFindDomain] = useState('stripe.com');
+  const [isFindingEmail, setIsFindingEmail] = useState(false);
+  const [emailResult, setEmailResult] = useState(null);
+  const [emailError, setEmailError] = useState(null);
+  const [copiedEmail, setCopiedEmail] = useState(null);
   // 6-Hour Rolling Reset Window State
   const [lastReset, setLastReset] = useState(() => {
     try {
@@ -593,6 +602,181 @@ export default function App() {
     handleDemoVerify(null, selectedDomain);
   };
 
+  const handleTabSwitch = (newTab) => {
+    if (newTab === sandboxTab) return;
+    setSandboxTab(newTab);
+    setVerifyError(null);
+    setEmailError(null);
+  };
+
+  const handleCopyEmail = (email) => {
+    if (!email) return;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(email);
+      } else if (typeof document !== 'undefined') {
+        const textArea = document.createElement('textarea');
+        textArea.value = email;
+        textArea.style.position = 'fixed';
+        textArea.style.opacity = '0';
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+      }
+      setCopiedEmail(email);
+      setTimeout(() => {
+        setCopiedEmail((prev) => (prev === email ? null : prev));
+      }, 2000);
+    } catch {
+      // clipboard fallback
+    }
+  };
+
+  const handleFindEmail = async (e, overrideName = null, overrideDomain = null) => {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (checksCount >= 5) {
+      openLimitGateModal();
+      return;
+    }
+
+    const nameInput = (overrideName !== null ? overrideName : findFullName) || '';
+    const domainInput = (overrideDomain !== null ? overrideDomain : findDomain) || '';
+
+    const cleanName = nameInput.trim();
+    const cleanDomain = sanitizeDomainInput(domainInput);
+
+    if (!cleanName) {
+      setEmailError('Please enter a full name (e.g. Patrick Collison).');
+      return;
+    }
+
+    if (!cleanDomain) {
+      setEmailError('Please provide a valid company domain (e.g. stripe.com).');
+      return;
+    }
+
+    setEmailError(null);
+    setIsFindingEmail(true);
+    setEmailResult(null);
+
+    const startTime = performance.now();
+
+    let res = null;
+    let data = null;
+    let networkError = false;
+
+    try {
+      const endpoint = `${API_BASE_URL}/api/public/find-email`;
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          fullName: cleanName,
+          domain: cleanDomain,
+        }),
+      });
+      data = await res.json().catch(() => null);
+    } catch {
+      networkError = true;
+    }
+
+    const elapsed = performance.now() - startTime;
+    const minAnimationRemaining = Math.max(0, 650 - elapsed);
+    if (minAnimationRemaining > 0) {
+      await new Promise((resolve) => setTimeout(resolve, minAnimationRemaining));
+    }
+
+    setIsFindingEmail(false);
+
+    if (networkError) {
+      setEmailResult(null);
+      setEmailError('Could not reach the email discovery service.');
+      return;
+    }
+
+    if (!res || !res.ok || !data || !data.ok) {
+      setEmailResult(null);
+      const errorCode = data?.error;
+      const serverMessage = data?.message;
+
+      if (res?.status === 429 || errorCode === 'rate_limited') {
+        setEmailError(serverMessage || 'Rate limit exceeded. Please wait a few moments before trying again.');
+      } else if (res?.status === 400 || errorCode === 'invalid_name' || errorCode === 'invalid_domain') {
+        setEmailError(
+          serverMessage ||
+            (errorCode === 'invalid_name'
+              ? 'Please provide a valid full name.'
+              : 'Please provide a valid company domain.')
+        );
+      } else {
+        setEmailError(serverMessage || 'Could not reach the email discovery service.');
+      }
+      return;
+    }
+
+    const newCount = Math.min(5, checksCount + 1);
+    setChecksCount(newCount);
+
+    // First Check Initialization: If no timestamp exists, set last_reset = Date.now()
+    let activeReset = lastReset;
+    if (!activeReset) {
+      activeReset = Date.now();
+      setLastReset(activeReset);
+      try {
+        setSandboxStore(LAST_RESET_KEY, activeReset.toString());
+      } catch {
+        // storage fallback
+      }
+    }
+
+    try {
+      setSandboxStore(CHECKS_COUNT_KEY, newCount.toString());
+    } catch {
+      // storage fallback
+    }
+
+    setEmailResult(data);
+
+    // Automatic Gate Trigger on 5th Completion: Exactly 800ms after the 5th result appears
+    if (newCount >= 5) {
+      setTimeout(() => {
+        openLimitGateModal();
+        triggerConfettiCelebration();
+      }, 800);
+    }
+  };
+
+  const handleFindEmailPreset = (presetName, presetDomain) => {
+    setFindFullName(presetName);
+    setFindDomain(presetDomain);
+    setEmailError(null);
+    handleFindEmail(null, presetName, presetDomain);
+  };
+
+  const getCandidateEmail = (c) => {
+    if (!c) return '';
+    if (typeof c === 'string') return c;
+    return c.email || '';
+  };
+
+  const getCandidatePattern = (c, index, resultObj) => {
+    if (typeof c === 'object' && c !== null) {
+      if (c.pattern) return c.pattern;
+      if (c.tag) return c.tag;
+      if (c.type) return c.type;
+    }
+    if (Array.isArray(resultObj?.patternOrder) && resultObj.patternOrder[index]) {
+      return resultObj.patternOrder[index];
+    }
+    if (typeof resultObj?.patternOrder === 'string' && index === 0) {
+      return resultObj.patternOrder;
+    }
+    return index === 0 ? 'first.last' : 'pattern';
+  };
+
   const handlePreRegisterSubmit = async (e) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
     if (isSubmitting) return; // double-submit guard
@@ -773,13 +957,17 @@ export default function App() {
               <div>
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 uppercase tracking-wider mb-0.5">
                   <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                  Live Mail Server Health Inspector
+                  {sandboxTab === 'find-email' ? 'Live Pattern Intelligence Engine' : 'Live Mail Server Health Inspector'}
                 </div>
                 <h2 className="text-lg sm:text-xl font-semibold text-[#1d1d1f] tracking-tight">
-                  Inspect any business domain&apos;s mail infrastructure.
+                  {sandboxTab === 'find-email'
+                    ? 'Find & generate candidate email patterns.'
+                    : 'Inspect any business domain\'s mail infrastructure.'}
                 </h2>
                 <p className="text-xs text-[#86868b] mt-0.5">
-                  Live DNS &amp; MX verification. Test your own domain or target company below.
+                  {sandboxTab === 'find-email'
+                    ? 'Pattern discovery across corporate domains. Test any contact below.'
+                    : 'Live DNS & MX verification. Test your own domain or target company below.'}
                 </p>
               </div>
 
@@ -794,87 +982,223 @@ export default function App() {
               </div>
             </div>
 
-            {/* 1-Click Test Chips */}
-            <div className="pt-3.5 flex items-center gap-2 text-xs relative z-10">
-              <span className="text-[#86868b] font-medium flex-shrink-0">Quick Presets:</span>
-              <div className="flex overflow-x-auto no-scrollbar py-0.5 gap-2 items-center w-full touch-pan-x">
+            {/* Apple-style Segmented Control */}
+            <div className="pt-3.5 flex items-center justify-start relative z-10">
+              <div className="p-1 bg-slate-100/90 rounded-xl inline-flex border border-black/[0.04] text-xs font-medium" role="tablist" aria-label="Sandbox feature switcher">
                 <button
                   type="button"
-                  onClick={() => handlePresetSelect('automexiaai.in')}
-                  disabled={isLimitReached || isVerifying}
-                  className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  role="tab"
+                  aria-selected={sandboxTab === 'find-email'}
+                  onClick={() => handleTabSwitch('find-email')}
+                  className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                    sandboxTab === 'find-email'
+                      ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
                 >
-                  automexiaai.in
+                  <User className="w-3.5 h-3.5" />
+                  <span>Find Email</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => handlePresetSelect('stripe.com')}
-                  disabled={isLimitReached || isVerifying}
-                  className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  role="tab"
+                  aria-selected={sandboxTab === 'domain-lookup'}
+                  onClick={() => handleTabSwitch('domain-lookup')}
+                  className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                    sandboxTab === 'domain-lookup'
+                      ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
                 >
-                  stripe.com
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handlePresetSelect('airbnb.com')}
-                  disabled={isLimitReached || isVerifying}
-                  className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
-                >
-                  airbnb.com
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Domain Lookup</span>
                 </button>
               </div>
             </div>
 
-            {/* Form Inputs */}
-            <form onSubmit={handleDemoVerify} className="mt-3.5 flex flex-col sm:flex-row gap-2.5 sm:gap-3 relative z-10">
-              <div className="flex-1 min-w-0">
-                <label className="block text-[11px] font-semibold text-[#86868b] uppercase tracking-wider mb-1">
-                  Company Domain
-                </label>
-                <div className="relative border border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl bg-slate-100/70 focus-within:bg-white transition-all">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                    <Globe className="w-4 h-4" />
-                  </div>
-                  <input 
-                    type="text" 
-                    placeholder="e.g. stripe.com or automexiaai.in"
-                    value={domain}
-                    onChange={(e) => {
-                      setDomain(e.target.value);
-                      if (verifyError) setVerifyError(null);
-                    }}
-                    disabled={isLimitReached || isVerifying}
-                    required
-                    className="w-full bg-transparent border-0 rounded-xl pl-10 pr-3.5 py-2.5 sm:py-3 text-sm text-[#1d1d1f] placeholder:text-slate-400 focus:outline-none transition-all disabled:cursor-not-allowed font-mono"
-                  />
+            {/* Presets */}
+            {sandboxTab === 'find-email' ? (
+              <div className="pt-3 flex items-center gap-2 text-xs relative z-10">
+                <span className="text-[#86868b] font-medium flex-shrink-0">Quick Presets:</span>
+                <div className="flex overflow-x-auto no-scrollbar py-0.5 gap-2 items-center w-full touch-pan-x">
+                  <button
+                    type="button"
+                    onClick={() => handleFindEmailPreset('Patrick Collison', 'stripe.com')}
+                    disabled={isLimitReached || isFindingEmail}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  >
+                    Patrick Collison · stripe.com
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleFindEmailPreset('Brian Chesky', 'airbnb.com')}
+                    disabled={isLimitReached || isFindingEmail}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  >
+                    Brian Chesky · airbnb.com
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleFindEmailPreset('Stewart Butterfield', 'slack.com')}
+                    disabled={isLimitReached || isFindingEmail}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  >
+                    Stewart Butterfield · slack.com
+                  </button>
                 </div>
               </div>
-
-              <div className="sm:self-end w-full sm:w-auto flex-shrink-0">
-                <button 
-                  type="submit"
-                  disabled={isVerifying}
-                  className="transform-gpu will-change-transform w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2.5 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 whitespace-nowrap disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
-                >
-                  {isVerifying ? (
-                    <span className="flex items-center gap-2">
-                      <RefreshCw className="w-4 h-4 animate-spin flex-shrink-0" />
-                      <span>Inspecting DNS...</span>
-                    </span>
-                  ) : isLimitReached ? (
-                    <>
-                      <Lock className="w-4 h-4 text-amber-300 flex-shrink-0" />
-                      <span>Unlock Unlimited Checks</span>
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="w-4 h-4 fill-amber-300 text-amber-300 flex-shrink-0" />
-                      <span>Inspect Mail Server</span>
-                    </>
-                  )}
-                </button>
+            ) : (
+              <div className="pt-3 flex items-center gap-2 text-xs relative z-10">
+                <span className="text-[#86868b] font-medium flex-shrink-0">Quick Presets:</span>
+                <div className="flex overflow-x-auto no-scrollbar py-0.5 gap-2 items-center w-full touch-pan-x">
+                  <button
+                    type="button"
+                    onClick={() => handlePresetSelect('automexiaai.in')}
+                    disabled={isLimitReached || isVerifying}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  >
+                    automexiaai.in
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePresetSelect('stripe.com')}
+                    disabled={isLimitReached || isVerifying}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  >
+                    stripe.com
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePresetSelect('airbnb.com')}
+                    disabled={isLimitReached || isVerifying}
+                    className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                  >
+                    airbnb.com
+                  </button>
+                </div>
               </div>
-            </form>
+            )}
+
+            {/* Form Inputs */}
+            {sandboxTab === 'find-email' ? (
+              <form onSubmit={handleFindEmail} className="mt-3.5 flex flex-col sm:flex-row gap-2.5 sm:gap-3 relative z-10">
+                <div className="flex-1 min-w-0">
+                  <label className="block text-[11px] font-semibold text-[#86868b] uppercase tracking-wider mb-1">
+                    Full Name
+                  </label>
+                  <div className="relative border border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl bg-slate-100/70 focus-within:bg-white transition-all">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <User className="w-4 h-4" />
+                    </div>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. Patrick Collison"
+                      value={findFullName}
+                      onChange={(e) => {
+                        setFindFullName(e.target.value);
+                        if (emailError) setEmailError(null);
+                      }}
+                      disabled={isLimitReached || isFindingEmail}
+                      required
+                      className="w-full bg-transparent border-0 rounded-xl pl-10 pr-3.5 py-2.5 sm:py-3 text-sm text-[#1d1d1f] placeholder:text-slate-400 focus:outline-none transition-all disabled:cursor-not-allowed"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <label className="block text-[11px] font-semibold text-[#86868b] uppercase tracking-wider mb-1">
+                    Company Domain
+                  </label>
+                  <div className="relative border border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl bg-slate-100/70 focus-within:bg-white transition-all">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <Globe className="w-4 h-4" />
+                    </div>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. stripe.com"
+                      value={findDomain}
+                      onChange={(e) => {
+                        setFindDomain(e.target.value);
+                        if (emailError) setEmailError(null);
+                      }}
+                      disabled={isLimitReached || isFindingEmail}
+                      required
+                      className="w-full bg-transparent border-0 rounded-xl pl-10 pr-3.5 py-2.5 sm:py-3 text-sm text-[#1d1d1f] placeholder:text-slate-400 focus:outline-none transition-all disabled:cursor-not-allowed font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="sm:self-end w-full sm:w-auto flex-shrink-0">
+                  <button 
+                    type="submit"
+                    disabled={isFindingEmail || isLimitReached}
+                    className="transform-gpu will-change-transform w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2.5 sm:py-3 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 whitespace-nowrap disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  >
+                    {isFindingEmail ? (
+                      <span className="flex items-center gap-2">
+                        <RefreshCw className="w-4 h-4 animate-spin flex-shrink-0" />
+                        <span>Finding Email...</span>
+                      </span>
+                    ) : (
+                      <>
+                        <Zap className="w-4 h-4 fill-amber-300 text-amber-300 flex-shrink-0" />
+                        <span>Find Email</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleDemoVerify} className="mt-3.5 flex flex-col sm:flex-row gap-2.5 sm:gap-3 relative z-10">
+                <div className="flex-1 min-w-0">
+                  <label className="block text-[11px] font-semibold text-[#86868b] uppercase tracking-wider mb-1">
+                    Company Domain
+                  </label>
+                  <div className="relative border border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 rounded-xl bg-slate-100/70 focus-within:bg-white transition-all">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                      <Globe className="w-4 h-4" />
+                    </div>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. stripe.com or automexiaai.in"
+                      value={domain}
+                      onChange={(e) => {
+                        setDomain(e.target.value);
+                        if (verifyError) setVerifyError(null);
+                      }}
+                      disabled={isLimitReached || isVerifying}
+                      required
+                      className="w-full bg-transparent border-0 rounded-xl pl-10 pr-3.5 py-2.5 sm:py-3 text-sm text-[#1d1d1f] placeholder:text-slate-400 focus:outline-none transition-all disabled:cursor-not-allowed font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="sm:self-end w-full sm:w-auto flex-shrink-0">
+                  <button 
+                    type="submit"
+                    disabled={isVerifying}
+                    className="transform-gpu will-change-transform w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2.5 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 whitespace-nowrap disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+                  >
+                    {isVerifying ? (
+                      <span className="flex items-center gap-2">
+                        <RefreshCw className="w-4 h-4 animate-spin flex-shrink-0" />
+                        <span>Inspecting DNS...</span>
+                      </span>
+                    ) : isLimitReached ? (
+                      <>
+                        <Lock className="w-4 h-4 text-amber-300 flex-shrink-0" />
+                        <span>Unlock Unlimited Checks</span>
+                      </>
+                    ) : (
+                      <>
+                        <Zap className="w-4 h-4 fill-amber-300 text-amber-300 flex-shrink-0" />
+                        <span>Inspect Mail Server</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            )}
 
             {/* Live Countdown on Limit Reached */}
             {isLimitReached && (
@@ -899,254 +1223,485 @@ export default function App() {
             {/* Stable-Height Container: Prevents Reflow / Jitter */}
             <div className="mt-4 min-h-[210px] flex flex-col justify-center relative z-10">
               <AnimatePresence mode="wait">
-                
-                {/* Stage A: 3-Stage Live Radar Pipeline Animation */}
-                {isVerifying && (
-                  <motion.div 
-                    key="live-pipeline"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={FAST_TRANSITION}
-                    className="transform-gpu will-change-transform space-y-2.5 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-black/[0.05]"
-                  >
-                    <div className="flex items-center justify-between pb-2 border-b border-black/[0.04] text-[10px] font-semibold text-[#86868b] uppercase tracking-wider">
-                      <span>DNS &amp; MX Inspection Radar</span>
-                      <span className="text-purple-600 animate-pulse">Inspecting mail infrastructure...</span>
-                    </div>
+                {sandboxTab === 'find-email' ? (
+                  /* FIND EMAIL TAB */
+                  isFindingEmail ? (
+                    <motion.div 
+                      key="email-pipeline"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={FAST_TRANSITION}
+                      className="transform-gpu will-change-transform space-y-2.5 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-black/[0.05]"
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-black/[0.04] text-[10px] font-semibold text-[#86868b] uppercase tracking-wider">
+                        <span>Pattern Intelligence Radar</span>
+                        <span className="text-blue-600 animate-pulse">Generating email candidates...</span>
+                      </div>
 
-                    {/* Stage 1 */}
-                    <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                      verifyStep >= 1 ? 'bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs' : 'bg-slate-100/40 border-black/[0.03] text-slate-400'
-                    }`}>
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-base flex-shrink-0">🔍</span>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-[#1d1d1f] text-xs">Step 1: Domain Format &amp; Hostname Validation</div>
-                          <div className="text-[11px] text-[#86868b] truncate">
-                            Validating format for {cleanDomainDisplay}
+                      <div className="p-2.5 rounded-xl border bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base flex-shrink-0">🔍</span>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 1: Contact &amp; Domain Normalization</div>
+                            <div className="text-[11px] text-[#86868b] truncate">
+                              Targeting {findFullName || 'contact'} @ {findDomain || 'domain'}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      {verifyStep >= 1 ? (
                         <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full flex-shrink-0">
                           <Check className="w-3 h-3" /> Valid
                         </span>
-                      ) : (
-                        <span className="text-[10px] text-slate-400 uppercase tracking-wider flex-shrink-0">Pending</span>
-                      )}
-                    </div>
+                      </div>
 
-                    {/* Stage 2 */}
-                    <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                      verifyStep >= 2 ? 'bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs' : 'bg-slate-100/40 border-black/[0.03] text-slate-400'
-                    }`}>
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-base flex-shrink-0">⚙️</span>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: DNS &amp; MX Server Resolution</div>
-                          <div className="text-[11px] text-[#86868b] truncate">
-                            Querying exchange servers for {cleanDomainDisplay}
+                      <div className="p-2.5 rounded-xl border bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base flex-shrink-0">⚙️</span>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: Pattern Recognition &amp; Candidate Generation</div>
+                            <div className="text-[11px] text-[#86868b] truncate">
+                              Constructing probable corporate email patterns
+                            </div>
+                          </div>
+                        </div>
+                        <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-full flex-shrink-0 animate-pulse">
+                          <RefreshCw className="w-3 h-3 animate-spin" /> Matching...
+                        </span>
+                      </div>
+                    </motion.div>
+                  ) : emailResult && emailResult.ok ? (
+                    (() => {
+                      const emailCandidates = Array.isArray(emailResult.candidates) ? emailResult.candidates : [];
+                      const topCandidate = emailCandidates[0];
+                      const remainingCandidates = emailCandidates.slice(1);
+                      const topCandidateEmail = getCandidateEmail(topCandidate);
+                      const topCandidatePattern = getCandidatePattern(topCandidate, 0, emailResult);
+
+                      return (
+                        <motion.div 
+                          key="email-result-card"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={FAST_TRANSITION}
+                          className="transform-gpu will-change-transform p-5 sm:p-6 rounded-2xl bg-white border border-black/[0.06] shadow-sm flex flex-col gap-4 text-left"
+                        >
+                          {/* Target Contact & Badges */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-black/[0.05]">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+                                <User className="w-4 h-4 text-blue-600" />
+                              </div>
+                              <div className="min-w-0">
+                                <span className="text-[10px] font-semibold text-[#86868b] uppercase tracking-wider block">Target Contact</span>
+                                <span className="font-semibold text-[#1d1d1f] text-base sm:text-lg truncate block">
+                                  {emailResult.fullName || findFullName}{' '}
+                                  <span className="text-slate-400 font-normal text-sm font-mono">@{emailResult.domain || findDomain}</span>
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 border border-blue-200/60 text-blue-700 shadow-2xs">
+                                <Sparkles className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
+                                Pattern Match
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 border border-purple-200/60 text-purple-700 shadow-2xs">
+                                Generated Email Candidates
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Top Matched Candidate */}
+                          {topCandidate ? (
+                            <div className="bg-gradient-to-br from-slate-50/90 via-blue-50/30 to-indigo-50/20 border border-blue-200/60 rounded-xl p-4 sm:p-4.5 shadow-xs">
+                              <div className="flex items-center justify-between gap-2 mb-2">
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-blue-700 uppercase tracking-wider">
+                                  <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                                  <span>Top Matched Candidate</span>
+                                </div>
+                                {topCandidatePattern && (
+                                  <span className="font-mono text-[11px] bg-blue-100/80 text-blue-800 px-2.5 py-0.5 rounded-full font-semibold border border-blue-200/60 shadow-2xs">
+                                    {topCandidatePattern}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                                <div className="font-mono text-base sm:text-lg font-bold text-slate-900 break-all select-all">
+                                  {topCandidateEmail}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyEmail(topCandidateEmail)}
+                                  className="self-start sm:self-center inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs transition-all active:scale-95 cursor-pointer flex-shrink-0"
+                                >
+                                  {copiedEmail === topCandidateEmail ? (
+                                    <>
+                                      <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                                      <span className="text-emerald-700">Copied!</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Copy className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+                                      <span>Copy Email</span>
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-xs text-slate-500">
+                              No email candidate patterns generated for this domain.
+                            </div>
+                          )}
+
+                          {/* Remaining Generated Candidate Patterns */}
+                          {remainingCandidates.length > 0 && (
+                            <div>
+                              <div className="text-[11px] font-semibold text-[#86868b] uppercase tracking-wider mb-2">
+                                Alternative Candidate Patterns ({remainingCandidates.length})
+                              </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {remainingCandidates.map((c, idx) => {
+                                  const email = getCandidateEmail(c);
+                                  const pattern = getCandidatePattern(c, idx + 1, emailResult);
+                                  const isCopied = copiedEmail === email;
+                                  return (
+                                    <div 
+                                      key={`${email}-${idx}`}
+                                      className="bg-slate-50/70 border border-slate-200/80 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 shadow-2xs hover:bg-slate-50 transition-colors"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <div className="font-mono text-xs font-medium text-slate-800 truncate select-all">
+                                          {email}
+                                        </div>
+                                        {pattern && (
+                                          <span className="font-mono text-[10px] text-slate-500 bg-white px-1.5 py-0.5 rounded border border-black/[0.04] inline-block mt-0.5">
+                                            {pattern}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyEmail(email)}
+                                        title="Copy email to clipboard"
+                                        className="p-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 transition-all cursor-pointer flex-shrink-0 active:scale-95"
+                                      >
+                                        {isCopied ? (
+                                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                        ) : (
+                                          <Copy className="w-3.5 h-3.5" />
+                                        )}
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Extension Trust Callout Banner (Option A Honest Copy) */}
+                          <div className="mt-2 pt-4 border-t border-black/[0.06] flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-slate-50/50 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 p-5 sm:p-6 rounded-b-2xl">
+                            <div className="flex items-start gap-2.5 max-w-xl text-xs text-[#6e6e73] leading-relaxed">
+                              <ChromeIcon className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
+                              <p>
+                                <strong className="text-[#1d1d1f] font-semibold">Generated pattern candidates.</strong>{' '}
+                                Verify active deliverability via live SMTP handshake and export enriched contacts directly inside the GhostLead Dashboard &amp; Chrome Extension.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openModal('Pro')}
+                              className="w-full md:w-auto flex-shrink-0 bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 text-xs sm:text-sm"
+                            >
+                              <span>Verify in GhostLead ($0) →</span>
+                            </button>
+                          </div>
+                        </motion.div>
+                      );
+                    })()
+                  ) : emailError ? (
+                    <motion.div 
+                      key="email-error-card"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={FAST_TRANSITION}
+                      className="transform-gpu will-change-transform p-4 sm:p-5 rounded-2xl bg-rose-50/70 border border-rose-200/70 shadow-2xs flex items-center justify-between gap-3 text-rose-900"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-rose-100/80 border border-rose-200 flex items-center justify-center flex-shrink-0 text-rose-600">
+                          <AlertCircle className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-rose-700 uppercase tracking-wider">
+                            Inspection Notice
+                          </div>
+                          <div className="text-sm text-rose-950 mt-0.5">
+                            {emailError}
                           </div>
                         </div>
                       </div>
-                      {verifyStep >= 2 ? (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full flex-shrink-0">
-                          <Check className="w-3 h-3" /> Resolved
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-slate-400 uppercase tracking-wider flex-shrink-0">
-                          {verifyStep === 1 ? 'Querying...' : 'Waiting'}
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setEmailError(null)}
+                        className="text-rose-400 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-100/60 transition-colors cursor-pointer flex-shrink-0"
+                        title="Dismiss"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </motion.div>
+                  ) : (
+                    <div key="email-idle-prompt" className="border border-dashed border-slate-200 rounded-2xl p-8 bg-slate-50/50 text-center">
+                      <Sparkles className="h-6 w-6 text-slate-400 mx-auto mb-3" aria-hidden="true" />
+                      <p className="text-sm font-semibold text-slate-700">
+                        Find professional email addresses by pattern
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        Enter any decision maker&apos;s name and corporate domain to generate high-probability email patterns instantly.
+                      </p>
                     </div>
+                  )
+                ) : (
+                  /* DOMAIN LOOKUP TAB CONTENT */
+                  isVerifying ? (
+                    <motion.div 
+                      key="live-pipeline"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={FAST_TRANSITION}
+                      className="transform-gpu will-change-transform space-y-2.5 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-black/[0.05]"
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-black/[0.04] text-[10px] font-semibold text-[#86868b] uppercase tracking-wider">
+                        <span>DNS &amp; MX Inspection Radar</span>
+                        <span className="text-purple-600 animate-pulse">Inspecting mail infrastructure...</span>
+                      </div>
 
-                    {/* Stage 3 */}
-                    <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
-                      verifyStep >= 3 ? 'bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs' : 'bg-slate-100/40 border-black/[0.03] text-slate-400'
-                    }`}>
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-base flex-shrink-0">🛡️</span>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-[#1d1d1f] text-xs">Step 3: SPF &amp; Provider Identification</div>
-                          <div className="text-[11px] text-[#86868b] truncate">
-                            Inspecting mail security records
+                      {/* Stage 1 */}
+                      <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
+                        verifyStep >= 1 ? 'bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs' : 'bg-slate-100/40 border-black/[0.03] text-slate-400'
+                      }`}>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base flex-shrink-0">🔍</span>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 1: Domain Format &amp; Hostname Validation</div>
+                            <div className="text-[11px] text-[#86868b] truncate">
+                              Validating format for {cleanDomainDisplay}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                      {verifyStep >= 3 ? (
-                        <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full flex-shrink-0">
-                          <Check className="w-3 h-3" /> Complete
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-slate-400 uppercase tracking-wider flex-shrink-0">
-                          {verifyStep === 2 ? 'Analyzing...' : 'Waiting'}
-                        </span>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
-
-                {/* Stage B: Live DNS Health Inspection Result Card */}
-                {!isVerifying && verifyResult && verifyResult.ok && (
-                  <motion.div 
-                    key="result-card"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={FAST_TRANSITION}
-                    className="transform-gpu will-change-transform p-5 sm:p-6 rounded-2xl bg-white border border-black/[0.06] shadow-sm flex flex-col gap-4 text-left"
-                  >
-                    {/* Domain & Status Badge */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-black/[0.05]">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 flex-shrink-0">
-                          <Globe className="w-4 h-4 text-purple-600" />
-                        </div>
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-semibold text-[#86868b] uppercase tracking-wider block">Target Domain</span>
-                          <span className="font-mono font-semibold text-[#1d1d1f] text-base sm:text-lg truncate block">
-                            {verifyResult.domain}
+                        {verifyStep >= 1 ? (
+                          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full flex-shrink-0">
+                            <Check className="w-3 h-3" /> Valid
                           </span>
-                        </div>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider flex-shrink-0">Pending</span>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-                        {verifyResult.hasMx ? (
-                          <>
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 border border-emerald-200/60 text-emerald-700 shadow-2xs">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                              Active Mail Server
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 border border-blue-200/60 text-blue-700 shadow-2xs">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
-                              SMTP Ping: Ready
-                            </span>
-                          </>
+                      {/* Stage 2 */}
+                      <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
+                        verifyStep >= 2 ? 'bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs' : 'bg-slate-100/40 border-black/[0.03] text-slate-400'
+                      }`}>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base flex-shrink-0">⚙️</span>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: DNS &amp; MX Server Resolution</div>
+                            <div className="text-[11px] text-[#86868b] truncate">
+                              Querying exchange servers for {cleanDomainDisplay}
+                            </div>
+                          </div>
+                        </div>
+                        {verifyStep >= 2 ? (
+                          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full flex-shrink-0">
+                            <Check className="w-3 h-3" /> Resolved
+                          </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 border border-amber-200/60 text-amber-700 shadow-2xs">
-                            <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-                            No MX Found
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider flex-shrink-0">
+                            {verifyStep === 1 ? 'Querying...' : 'Waiting'}
                           </span>
                         )}
                       </div>
-                    </div>
 
-                    {/* Inspection Grid (3 columns on md+, responsive) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {/* 1. Primary Mail Provider */}
-                      <div className="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-col justify-between">
-                        <div className="flex items-center gap-2 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider mb-2">
-                          <Server className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                          <span>Primary Mail Provider</span>
+                      {/* Stage 3 */}
+                      <div className={`p-2.5 rounded-xl border flex items-center justify-between text-xs transition-colors ${
+                        verifyStep >= 3 ? 'bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs' : 'bg-slate-100/40 border-black/[0.03] text-slate-400'
+                      }`}>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base flex-shrink-0">🛡️</span>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 3: SPF &amp; Provider Identification</div>
+                            <div className="text-[11px] text-[#86868b] truncate">
+                              Inspecting mail security records
+                            </div>
+                          </div>
                         </div>
-                        <div className="text-sm font-semibold text-[#1d1d1f] tracking-tight">
-                          {verifyResult.provider || 'None'}
-                        </div>
-                      </div>
-
-                      {/* 2. Primary MX Host */}
-                      <div className="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-col justify-between">
-                        <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider mb-2">
-                          <span>Primary MX Host</span>
-                          <span className="text-[10px] font-medium text-[#86868b] bg-white px-1.5 py-0.5 rounded border border-black/[0.04]">
-                            ({verifyResult.mxCount ?? 0} exchange servers)
+                        {verifyStep >= 3 ? (
+                          <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2 py-0.5 rounded-full flex-shrink-0">
+                            <Check className="w-3 h-3" /> Complete
                           </span>
-                        </div>
-                        <div className="font-mono text-xs text-[#1d1d1f] truncate" title={verifyResult.primaryMx || 'None'}>
-                          {verifyResult.primaryMx || 'None'}
-                        </div>
+                        ) : (
+                          <span className="text-[10px] text-slate-400 uppercase tracking-wider flex-shrink-0">
+                            {verifyStep === 2 ? 'Analyzing...' : 'Waiting'}
+                          </span>
+                        )}
                       </div>
-
-                      {/* 3. SPF Protection */}
-                      <div className="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-col justify-between sm:col-span-2 md:col-span-1">
-                        <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider mb-2">
-                          <ShieldCheck className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
-                          <span>SPF Protection</span>
-                        </div>
-                        <div>
-                          {verifyResult.hasSpf ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200/60 text-emerald-700">
-                              <Check className="w-3.5 h-3.5 flex-shrink-0" />
-                              SPF Record Configured (v=spf1)
+                    </motion.div>
+                  ) : verifyResult && verifyResult.ok ? (
+                    <motion.div 
+                      key="result-card"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={FAST_TRANSITION}
+                      className="transform-gpu will-change-transform p-5 sm:p-6 rounded-2xl bg-white border border-black/[0.06] shadow-sm flex flex-col gap-4 text-left"
+                    >
+                      {/* Domain & Status Badge */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-black/[0.05]">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 flex-shrink-0">
+                            <Globe className="w-4 h-4 text-purple-600" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-semibold text-[#86868b] uppercase tracking-wider block">Target Domain</span>
+                            <span className="font-mono font-semibold text-[#1d1d1f] text-base sm:text-lg truncate block">
+                              {verifyResult.domain}
                             </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+                          {verifyResult.hasMx ? (
+                            <>
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 border border-emerald-200/60 text-emerald-700 shadow-2xs">
+                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                                Active Mail Server
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 border border-blue-200/60 text-blue-700 shadow-2xs">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
+                                SMTP Ping: Ready
+                              </span>
+                            </>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-500">
-                              <X className="w-3.5 h-3.5 flex-shrink-0" />
-                              No SPF Detected
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 border border-amber-200/60 text-amber-700 shadow-2xs">
+                              <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
+                              No MX Found
                             </span>
                           )}
                         </div>
                       </div>
-                    </div>
 
-                    {/* Extension Trust Callout Banner */}
-                    <div className="mt-2 pt-4 border-t border-black/[0.06] flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-slate-50/50 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 p-5 sm:p-6 rounded-b-2xl">
-                      <div className="flex items-start gap-2.5 max-w-xl text-xs text-[#6e6e73] leading-relaxed">
-                        <ChromeIcon className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
-                        <p>
-                          <strong className="text-[#1d1d1f] font-semibold">Live mail infrastructure verified.</strong>{' '}
-                          GhostLead executes this direct SMTP handshake right inside LinkedIn—protecting domain health and charging $0 for dead mailboxes.
-                        </p>
+                      {/* Inspection Grid (3 columns on md+, responsive) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                        {/* 1. Primary Mail Provider */}
+                        <div className="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                          <div className="flex items-center gap-2 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider mb-2">
+                            <Server className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                            <span>Primary Mail Provider</span>
+                          </div>
+                          <div className="text-sm font-semibold text-[#1d1d1f] tracking-tight">
+                            {verifyResult.provider || 'None'}
+                          </div>
+                        </div>
+
+                        {/* 2. Primary MX Host */}
+                        <div className="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-col justify-between">
+                          <div className="flex items-center justify-between gap-1 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider mb-2">
+                            <span>Primary MX Host</span>
+                            <span className="text-[10px] font-medium text-[#86868b] bg-white px-1.5 py-0.5 rounded border border-black/[0.04]">
+                              ({verifyResult.mxCount ?? 0} exchange servers)
+                            </span>
+                          </div>
+                          <div className="font-mono text-xs text-[#1d1d1f] truncate" title={verifyResult.primaryMx || 'None'}>
+                            {verifyResult.primaryMx || 'None'}
+                          </div>
+                        </div>
+
+                        {/* 3. SPF Protection */}
+                        <div className="bg-slate-50/60 border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-col justify-between sm:col-span-2 md:col-span-1">
+                          <div className="flex items-center gap-1.5 text-[10px] font-semibold text-[#86868b] uppercase tracking-wider mb-2">
+                            <ShieldCheck className="w-3.5 h-3.5 text-blue-600 flex-shrink-0" />
+                            <span>SPF Protection</span>
+                          </div>
+                          <div>
+                            {verifyResult.hasSpf ? (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 border border-emerald-200/60 text-emerald-700">
+                                <Check className="w-3.5 h-3.5 flex-shrink-0" />
+                                SPF Record Configured (v=spf1)
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 border border-slate-200 text-slate-500">
+                                <X className="w-3.5 h-3.5 flex-shrink-0" />
+                                No SPF Detected
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Extension Trust Callout Banner */}
+                      <div className="mt-2 pt-4 border-t border-black/[0.06] flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-slate-50/50 -mx-5 sm:-mx-6 -mb-5 sm:-mb-6 p-5 sm:p-6 rounded-b-2xl">
+                        <div className="flex items-start gap-2.5 max-w-xl text-xs text-[#6e6e73] leading-relaxed">
+                          <ChromeIcon className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
+                          <p>
+                            <strong className="text-[#1d1d1f] font-semibold">Live mail infrastructure verified.</strong>{' '}
+                            GhostLead executes this direct SMTP handshake right inside LinkedIn—protecting domain health and charging $0 for dead mailboxes.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openModal('Pro')}
+                          className="w-full md:w-auto flex-shrink-0 bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 text-xs sm:text-sm"
+                        >
+                          <span>Lock Founder Access ($0) →</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  ) : verifyError ? (
+                    <motion.div 
+                      key="error-card"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={FAST_TRANSITION}
+                      className="transform-gpu will-change-transform p-4 sm:p-5 rounded-2xl bg-rose-50/70 border border-rose-200/70 shadow-2xs flex items-center justify-between gap-3 text-rose-900"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-xl bg-rose-100/80 border border-rose-200 flex items-center justify-center flex-shrink-0 text-rose-600">
+                          <AlertCircle className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-rose-700 uppercase tracking-wider">
+                            Inspection Notice
+                          </div>
+                          <div className="text-sm text-rose-950 mt-0.5">
+                            {verifyError}
+                          </div>
+                        </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => openModal('Pro')}
-                        className="w-full md:w-auto flex-shrink-0 bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 text-xs sm:text-sm"
+                        onClick={() => setVerifyError(null)}
+                        className="text-rose-400 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-100/60 transition-colors cursor-pointer flex-shrink-0"
+                        title="Dismiss"
                       >
-                        <span>Lock Founder Access ($0) →</span>
+                        <X className="w-4 h-4" />
                       </button>
+                    </motion.div>
+                  ) : (
+                    <div key="domain-idle-prompt" className="border border-dashed border-slate-200 rounded-2xl p-8 bg-slate-50/50 text-center">
+                      <Server className="h-6 w-6 text-slate-400 mx-auto mb-3" aria-hidden="true" />
+                      <p className="text-sm font-semibold text-slate-700">
+                        Test your target company's mail setup in real-time
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500">
+                        See if their mail server blocks cold outreach or accepts live handshakes before you waste sending credits.
+                      </p>
                     </div>
-                  </motion.div>
+                  )
                 )}
-
-                {/* Idle Preview Prompt */}
-                {!isVerifying && !verifyResult && !verifyError && (
-                  <div className="border border-dashed border-slate-200 rounded-2xl p-8 bg-slate-50/50 text-center">
-                    <Server className="h-6 w-6 text-slate-400 mx-auto mb-3" aria-hidden="true" />
-                    <p className="text-sm font-semibold text-slate-700">
-                      Test your target company's mail setup in real-time
-                    </p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      See if their mail server blocks cold outreach or accepts live handshakes before you waste sending credits.
-                    </p>
-                  </div>
-                )}
-
-                {/* Stage C: Graceful Verification Error State */}
-                {!isVerifying && !verifyResult && verifyError && (
-                  <motion.div 
-                    key="error-card"
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={FAST_TRANSITION}
-                    className="transform-gpu will-change-transform p-4 sm:p-5 rounded-2xl bg-rose-50/70 border border-rose-200/70 shadow-2xs flex items-center justify-between gap-3 text-rose-900"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-rose-100/80 border border-rose-200 flex items-center justify-center flex-shrink-0 text-rose-600">
-                        <AlertCircle className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-rose-700 uppercase tracking-wider">
-                          Inspection Notice
-                        </div>
-                        <div className="text-sm text-rose-950 mt-0.5">
-                          {verifyError}
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setVerifyError(null)}
-                      className="text-rose-400 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-100/60 transition-colors cursor-pointer flex-shrink-0"
-                      title="Dismiss"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </motion.div>
-                )}
-
               </AnimatePresence>
             </div>
 
