@@ -179,3 +179,48 @@ describe('Find Email Sandbox - Requirements Verification', () => {
     }
   });
 });
+
+describe('Landing Page Feature Cards and Founder Scarcity Verification', () => {
+  const appJsxContent = fs.readFileSync(appJsxPath, 'utf8');
+  const ltdBannerPath = path.join(repoRoot, 'src', 'components', 'LtdBanner.jsx');
+  const ltdBannerContent = fs.readFileSync(ltdBannerPath, 'utf8');
+
+  it('Feature Cards: Phone Number Enrichment and Built-in Email Sending with alternating layout', () => {
+    // Card 1: Phone Number Enrichment
+    assert.equal(
+      appJsxContent.includes('Phone Number Enrichment • Pay on Match Only'),
+      true
+    );
+    assert.equal(
+      appJsxContent.includes('Find verified direct dials and mobile numbers alongside leads'),
+      true
+    );
+    assert.equal(
+      appJsxContent.includes('charges credits only when a valid number is matched'),
+      true
+    );
+
+    // Card 2: Built-in Email Sending
+    assert.equal(
+      appJsxContent.includes('Connect your own email provider API key or SMTP to send outreach directly'),
+      true
+    );
+    assert.equal(
+      appJsxContent.includes('Connect your own email provider API key or SMTP credentials inside GhostLead to send outreach emails directly without leaving the product or paying for a separate sending tool'),
+      true
+    );
+
+    // Alternating layout and mock styling
+    assert.equal(appJsxContent.includes('bg-emerald-500/20 blur-3xl'), true);
+    assert.equal(appJsxContent.includes('bg-indigo-500/20 blur-3xl'), true);
+    assert.equal(appJsxContent.includes('Row 5: Phone Number Enrichment'), true);
+    assert.equal(appJsxContent.includes('Row 6: Built-in Email Sending / BYO API Key'), true);
+  });
+
+  it('Founder Scarcity Card: Reflects 100 capped slots for Waves 1 & 2 and open Wave 3 with 72-hour window', () => {
+    const notice = 'Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.';
+    assert.equal(ltdBannerContent.includes(notice), true);
+    assert.equal(appJsxContent.includes(notice), true);
+    assert.equal(ltdBannerContent.includes('Lock Your Lifetime Founder Access for $0 Today'), true);
+  });
+});

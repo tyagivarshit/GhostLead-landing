@@ -1,0 +1,234 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const repoRoot = path.resolve(__dirname, '..');
+const appJsxPath = path.join(repoRoot, 'src', 'App.jsx');
+const ltdBannerPath = path.join(repoRoot, 'src', 'components', 'LtdBanner.jsx');
+
+describe('Landing Page - Feature Cards and Founder Scarcity Requirements', () => {
+  const appJsxContent = fs.readFileSync(appJsxPath, 'utf8');
+  const ltdBannerContent = fs.readFileSync(ltdBannerPath, 'utf8');
+
+  it('Requirement 1 - Card 1 (Phone Number Enrichment): Content, badging, and credit semantics', () => {
+    // Phone Number Enrichment badge pill
+    assert.equal(
+      appJsxContent.includes('Phone Number Enrichment • Pay on Match Only'),
+      true,
+      'Card 1 must include Phone Number Enrichment badge pill'
+    );
+
+    // Bold headline
+    assert.equal(
+      appJsxContent.includes('Find verified direct dials and mobile numbers alongside leads'),
+      true,
+      'Card 1 must include headline highlighting direct dials and mobile numbers alongside leads'
+    );
+
+    // Description highlighting charging credits only when a valid number is matched
+    assert.equal(
+      appJsxContent.includes('charges credits only when a valid number is matched'),
+      true,
+      'Card 1 must highlight charging credits only when a valid number is matched'
+    );
+
+    // Checkmark bullet list pattern
+    assert.equal(
+      appJsxContent.includes('Direct dials and mobile phone numbers verified alongside leads'),
+      true,
+      'Card 1 must include bullet for direct dials and mobile verification'
+    );
+    assert.equal(
+      appJsxContent.includes('Fair credit usage: credits charged only when a valid number is matched'),
+      true,
+      'Card 1 must include bullet reinforcing pay-on-match credit policy'
+    );
+    assert.equal(
+      appJsxContent.includes('Standard E.164 phone formatting ready for one-click power dialers and CRMs'),
+      true,
+      'Card 1 must include bullet for E.164 dialer readiness'
+    );
+
+    // Dark mock-UI card styling and soft glow
+    assert.equal(
+      appJsxContent.includes('bg-emerald-500/20 blur-3xl'),
+      true,
+      'Card 1 must have soft glow styling'
+    );
+    assert.equal(
+      appJsxContent.includes('Phone Verification • Active'),
+      true,
+      'Card 1 mock UI must show phone verification status pill'
+    );
+    assert.equal(
+      appJsxContent.includes('0 Credits Charged ($0)'),
+      true,
+      'Card 1 mock UI must demonstrate 0 credits charged for unmatched lines'
+    );
+  });
+
+  it('Requirement 1 - Card 2 (Built-in Email Sending / BYO API Key): Content, badging, and direct outreach', () => {
+    // Badge pill
+    assert.equal(
+      appJsxContent.includes('Built-in Email Sending • BYO API Key &amp; SMTP') ||
+        appJsxContent.includes('Built-in Email Sending • BYO API Key & SMTP'),
+      true,
+      'Card 2 must include Built-in Email Sending / BYO API Key badge pill'
+    );
+
+    // Bold headline
+    assert.equal(
+      appJsxContent.includes('Connect your own email provider API key or SMTP to send outreach directly'),
+      true,
+      'Card 2 must include headline for connecting email provider API key or SMTP'
+    );
+
+    // Description highlighting connecting email provider API key or SMTP credentials to send outreach without leaving or paying for separate tool
+    assert.equal(
+      appJsxContent.includes('Connect your own email provider API key or SMTP credentials inside GhostLead to send outreach emails directly without leaving the product or paying for a separate sending tool'),
+      true,
+      'Card 2 must highlight sending outreach directly without separate sending tool'
+    );
+
+    // Checkmark bullet list pattern
+    assert.equal(
+      appJsxContent.includes('Connect your own API key (SendGrid, Postmark, Resend, Mailgun) or custom SMTP'),
+      true,
+      'Card 2 must list provider API keys and custom SMTP'
+    );
+    assert.equal(
+      appJsxContent.includes('Send outreach emails directly without leaving the product or paying for a separate sending tool'),
+      true,
+      'Card 2 must include bullet for direct sending without separate sending tool'
+    );
+
+    // Dark mock-UI card styling and soft glow
+    assert.equal(
+      appJsxContent.includes('bg-indigo-500/20 blur-3xl'),
+      true,
+      'Card 2 must have soft glow styling'
+    );
+    assert.equal(
+      appJsxContent.includes('Outreach Dispatch Engine'),
+      true,
+      'Card 2 mock UI must show outreach dispatch engine header'
+    );
+    assert.equal(
+      appJsxContent.includes('Connected: BYO SMTP / API Key'),
+      true,
+      'Card 2 mock UI must display connected BYO SMTP / API Key card'
+    );
+    assert.equal(
+      appJsxContent.includes('Zero 3rd-Party Sending Fees'),
+      true,
+      'Card 2 mock UI must display Zero 3rd-Party Sending Fees guarantee'
+    );
+  });
+
+  it('Requirement 1 - Alternating Left/Right Rhythm across all 6 feature rows', () => {
+    // Row 1: Copy Left, Mock Right
+    assert.equal(
+      appJsxContent.includes('Row 1: Zero Ban Risk'),
+      true,
+      'Row 1 must be present'
+    );
+
+    // Row 2: Mock Left, Copy Right
+    assert.equal(
+      appJsxContent.includes('Row 2: Auto-Mapped Headers'),
+      true,
+      'Row 2 must be present'
+    );
+
+    // Row 3: Copy Left, Mock Right
+    assert.equal(
+      appJsxContent.includes('Row 3: Sub-100ms Diagnostics'),
+      true,
+      'Row 3 must be present'
+    );
+
+    // Row 4: Mock Left, Copy Right
+    assert.equal(
+      appJsxContent.includes('Row 4: ZERO WASTE'),
+      true,
+      'Row 4 must be present'
+    );
+
+    // Row 5 (Card 1): Copy Left, Mock Right (flex-col lg:flex-row)
+    assert.equal(
+      appJsxContent.includes('{/* Row 5: Phone Number Enrichment */}'),
+      true,
+      'Row 5 comment must be present'
+    );
+
+    // Row 6 (Card 2): Mock Left, Copy Right (flex-col lg:flex-row-reverse)
+    assert.equal(
+      appJsxContent.includes('{/* Row 6: Built-in Email Sending / BYO API Key */}'),
+      true,
+      'Row 6 comment must be present'
+    );
+
+    // Feature section comment updated to 6 rows
+    assert.equal(
+      appJsxContent.includes('5. FEATURES SECTION (6 ALTERNATING ZIG-ZAG ROWS)'),
+      true,
+      'Feature section title should reflect 6 alternating zig-zag rows'
+    );
+  });
+
+  it('Requirement 2 - Bottom dark founder scarcity card reflects 100 capped slots for Waves 1 & 2, and uncapped Wave 3 with 72-hour window', () => {
+    // Scarcity text requirements in LtdBanner.jsx
+    assert.equal(
+      ltdBannerContent.includes('Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.'),
+      true,
+      'LtdBanner.jsx must include exact scarcity notice'
+    );
+
+    // Scarcity text passed or referenced in App.jsx
+    assert.equal(
+      appJsxContent.includes('Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.'),
+      true,
+      'App.jsx must configure the founder scarcity notice'
+    );
+
+    // Founder card headline present in LtdBanner.jsx
+    assert.equal(
+      ltdBannerContent.includes('Lock Your Lifetime Founder Access for $0 Today'),
+      true,
+      'LtdBanner.jsx must render headline "Lock Your Lifetime Founder Access for $0 Today"'
+    );
+
+    // 72-Hour Purchase Window pill badge
+    assert.equal(
+      ltdBannerContent.includes('72-Hour Purchase Window'),
+      true,
+      'LtdBanner.jsx must display 72-Hour Purchase Window badge'
+    );
+  });
+
+  it('Source-guard compliance on modified files', () => {
+    const filesToCheck = [appJsxPath, ltdBannerPath];
+    const forbiddenTokens = [
+      ['console', '.'].join(''),
+      ['local', 'Storage'].join(''),
+      ['session', 'Storage'].join(''),
+      ['SUPABASE', '_', 'SERVICE'].join(''),
+      ['service', '_', 'role'].join(''),
+    ];
+
+    for (const filePath of filesToCheck) {
+      const content = fs.readFileSync(filePath, 'utf8');
+      for (const token of forbiddenTokens) {
+        assert.equal(
+          content.includes(token),
+          false,
+          `Forbidden token "${token}" found in ${path.basename(filePath)}`
+        );
+      }
+    }
+  });
+});

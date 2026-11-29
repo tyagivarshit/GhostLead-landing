@@ -1,4 +1,4 @@
-export default function LtdBanner({ onOpenModal, isLtdEnabled = false, stats = null, waveMetrics = null }) {
+export default function LtdBanner({ onOpenModal, isLtdEnabled = false, stats = null, waveMetrics = null, description = null }) {
   const hasValidNumbers =
     isLtdEnabled &&
     stats &&
@@ -12,27 +12,32 @@ export default function LtdBanner({ onOpenModal, isLtdEnabled = false, stats = n
   const tagText = isLtdEnabled
     ? isAllCappedReserved
       ? isOverflowOpen
-        ? 'STRICT SCARCITY • WAVE 3 OVERFLOW ACTIVE'
-        : 'ALL 150 LTD SLOTS CLAIMED'
+        ? 'STRICT SCARCITY • WAVE 3 ACTIVE'
+        : 'WAVE 1 & 2 SLOTS CLAIMED'
       : hasValidNumbers
-      ? `STRICT SCARCITY • ${stats.totalReserved}/${stats.totalCap} CLAIMED`
+      ? `STRICT SCARCITY • ${stats.totalReserved}/100 CLAIMED`
       : 'STRICT SCARCITY • EARLY FOUNDER ACCESS'
     : waveMetrics?.isClosed
-    ? 'ALL 150 LTD SLOTS CLAIMED'
+    ? 'LIFETIME OFFER CLOSED'
     : `STRICT SCARCITY • ${waveMetrics?.waveName || 'WAVE 1'} ACTIVE`;
 
-  const descriptionText = isLtdEnabled
-    ? isAllCappedReserved
-      ? isOverflowOpen
-        ? 'All 150 capped slots are reserved. Solo tier is closed (35 max). Wave 3 overflow remains open for Pro and Agency before public SaaS launch.'
-        : 'All 150 LTD slots are claimed. Join the public launch waitlist before GhostLead transitions permanently to monthly subscriptions.'
-      : 'Reserve your spot now. No credit card required today. Total 150 capped slots across 3 waves (Solo 35 max, Pro 75 max, Agency 40 max). Once gone, GhostLead transitions permanently to monthly subscriptions.'
-    : 'Reserve your Wave 1 spot now. No credit card required today. Total 150 capped slots across 3 waves (Wave 1: 30, Wave 2: 50, Wave 3: 70). Once 150 LTD slots are gone, GhostLead transitions permanently to monthly subscriptions.';
+  const founderScarcityNotice =
+    'Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.';
+
+  const descriptionText =
+    description ||
+    (isLtdEnabled
+      ? isAllCappedReserved
+        ? isOverflowOpen
+          ? 'Wave 1 and Wave 2 (100 capped slots) are reserved. Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.'
+          : 'Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.'
+        : founderScarcityNotice
+      : founderScarcityNotice);
 
   const buttonText = isClosed
     ? 'Join Public Waitlist →'
     : isLtdEnabled && isOverflowOpen && isAllCappedReserved
-    ? 'Lock Overflow Spot ($0) →'
+    ? 'Lock Wave 3 Spot ($0) →'
     : 'Lock Founder Spot ($0) →';
 
   return (
@@ -77,7 +82,7 @@ export default function LtdBanner({ onOpenModal, isLtdEnabled = false, stats = n
               ✓ $0 Due Today
             </span>
             <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-200">
-              ✓ 1-for-1 Bounce Guarantee
+              ✓ 72-Hour Purchase Window
             </span>
           </div>
         </div>
