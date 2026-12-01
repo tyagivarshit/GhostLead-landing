@@ -1,3 +1,5 @@
+import { appendAttributionParams } from '../lib/referralLinks';
+
 /**
  * 3-Column Dark-Navy Footer Component with Brand, Product, Legal Navigation & Social Links.
  * 
@@ -17,7 +19,7 @@ export function Footer({ currentView = 'home', onNavigate }) {
       else if (view === 'agency') targetPath = '/agency';
       else if (view === 'legal') targetPath = '/terms';
       else if (hash) targetPath = `/${hash}`;
-      window.history.pushState({ view }, '', targetPath);
+      window.history.pushState({ view }, '', appendAttributionParams(targetPath));
       if (hash) {
         const el = document.querySelector(hash);
         if (el) el.scrollIntoView({ behavior: 'smooth' });
@@ -37,12 +39,12 @@ export function Footer({ currentView = 'home', onNavigate }) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
       if (typeof window !== 'undefined' && window.location.hash !== '#sandbox') {
-        window.history.pushState({ view: 'home' }, '', '/#sandbox');
+        window.history.pushState({ view: 'home' }, '', appendAttributionParams('/#sandbox'));
       }
     } else if (typeof onNavigate === 'function') {
       onNavigate('home', '#sandbox');
     } else if (typeof window !== 'undefined') {
-      window.history.pushState({ view: 'home' }, '', '/#sandbox');
+      window.history.pushState({ view: 'home' }, '', appendAttributionParams('/#sandbox'));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
@@ -56,7 +58,7 @@ export function Footer({ currentView = 'home', onNavigate }) {
     if (typeof onNavigate === 'function') {
       onNavigate('agency');
     } else if (typeof window !== 'undefined') {
-      window.history.pushState({ view: 'agency' }, '', '/agency');
+      window.history.pushState({ view: 'agency' }, '', appendAttributionParams('/agency'));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };

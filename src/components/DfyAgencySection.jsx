@@ -1,5 +1,6 @@
 import { Check, Sparkles, ShieldCheck, ArrowRight, Zap, Target } from 'lucide-react';
 import { DFY_COPY, DFY_TIERS } from '../lib/dfyPlans';
+import { appendAttributionParams } from '../lib/referralLinks';
 
 /**
  * Data Desk section component.
@@ -25,7 +26,7 @@ export function DfyAgencySection({ currentView = 'agency', onOpenPilotModal, onN
       if (typeof onNavigate === 'function') {
         onNavigate('home', '#pricing');
       } else {
-        window.location.href = '/#pricing';
+        window.location.href = appendAttributionParams('/#pricing');
       }
     }
   };

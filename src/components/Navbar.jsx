@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
+import { appendAttributionParams } from '../lib/referralLinks';
 
 /**
  * GhostLead mascot logo icon
@@ -92,7 +93,7 @@ export function Navbar({ waveMetrics, currentView = 'home', onNavigate, onOpenMo
     if (typeof onNavigate === 'function') {
       onNavigate('agency');
     } else {
-      window.history.pushState({ view: 'agency' }, '', '/agency');
+      window.history.pushState({ view: 'agency' }, '', appendAttributionParams('/agency'));
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };

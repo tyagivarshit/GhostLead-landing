@@ -1,0 +1,109 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  extractAttributionParams,
+  appendAttributionParams,
+  getSignupUrl,
+  isSignupHref,
+} from '../src/lib/referralLinks.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const repoRoot = path.resolve(__dirname, '..');
+
+describe('Referral & Promo Parameter Preservation', () => {
+  it('extracts trimmed non-empty ref and promo query parameters', () => {
+    assert.deepEqual(extractAttributionParams('?ref=ALICE123&promo=FOUNDER50&utm_source=x'), {
+      ref: 'ALICE123',
+      promo: 'FOUNDER50',
+    });
+    assert.deepEqual(extractAttributionParams('?ref=%20%20&promo='), {
+      ref: null,
+      promo: null,
+    });
+    assert.deepEqual(extractAttributionParams(''), {
+      ref: null,
+      promo: null,
+    });
+  });
+
+  it('forwards ?ref= and ?promo= onto /signup and https://app.ghostlead.co/signup URLs', () => {
+    const search = '?ref=GHOST777&promo=FOUNDER50&utm_campaign=launch';
+
+    assert.equal(
+      getSignupUrl('/signup', search),
+      '/signup?ref=GHOST777&promo=FOUNDER50'
+    );
+    assert.equal(
+      getSignupUrl('https://app.ghostlead.co/signup', search),
+      'https://app.ghostlead.co/signup?ref=GHOST777&promo=FOUNDER50'
+    );
+    assert.equal(
+      appendAttributionParams('https://app.ghostlead.co/signup?source=hero#form', '?promo=SAVE20'),
+      'https://app.ghostlead.co/signup?source=hero&promo=SAVE20#form'
+    );
+    assert.equal(
+      appendAttributionParams('https://app.ghostlead.co/signup?ref=EXPLICIT', '?ref=OTHER&promo=SAVE20'),
+      'https://app.ghostlead.co/signup?ref=EXPLICIT&promo=SAVE20'
+    );
+    assert.equal(
+      appendAttributionParams('/pricing#plans', '?ref=GHOST777'),
+      '/pricing?ref=GHOST777#plans'
+    );
+    assert.equal(
+      appendAttributionParams('/#sandbox', '?ref=GHOST777&promo=FOUNDER50'),
+      '/?ref=GHOST777&promo=FOUNDER50#sandbox'
+    );
+  });
+
+  it('leaves target URL untouched when neither ref nor promo is present', () => {
+    assert.equal(getSignupUrl('https://app.ghostlead.co/signup', ''), 'https://app.ghostlead.co/signup');
+    assert.equal(getSignupUrl('/signup', '?utm_source=x'), '/signup');
+  });
+
+  it('identifies /signup and app.ghostlead.co/signup links accurately', () => {
+    assert.equal(isSignupHref('/signup'), true);
+    assert.equal(isSignupHref('/signup?plan=pro'), true);
+    assert.equal(isSignupHref('https://app.ghostlead.co/signup'), true);
+    assert.equal(isSignupHref('https://app.ghostlead.co/signup/'), true);
+    assert.equal(isSignupHref('/pricing'), false);
+    assert.equal(isSignupHref('https://x.com/GhostLeadHQ'), false);
+    assert.equal(isSignupHref('mailto:contact@ghostlead.co'), false);
+  });
+
+  it('source-guard compliance and SPA navigation preservation in App.jsx', () => {
+    const filesToCheck = [
+      path.join(repoRoot, 'src', 'lib', 'referralLinks.js'),
+      path.join(repoRoot, 'src', 'App.jsx'),
+      path.join(repoRoot, 'src', 'components', 'Navbar.jsx'),
+      path.join(repoRoot, 'src', 'components', 'Footer.jsx'),
+      path.join(repoRoot, 'src', 'components', 'DfyAgencySection.jsx'),
+    ];
+
+    const forbiddenTokens = [
+      ['console', '.'].join(''),
+      ['local', 'Storage'].join(''),
+      ['session', 'Storage'].join(''),
+      ['SUPABASE', '_', 'SERVICE'].join(''),
+      ['service', '_', 'role'].join(''),
+    ];
+
+    for (const filePath of filesToCheck) {
+      const content = fs.readFileSync(filePath, 'utf8');
+      for (const token of forbiddenTokens) {
+        assert.equal(
+          content.includes(token),
+          false,
+          `Forbidden token "${token}" found in ${path.relative(repoRoot, filePath)}`
+        );
+      }
+    }
+
+    const appJsxContent = fs.readFileSync(path.join(repoRoot, 'src', 'App.jsx'), 'utf8');
+    assert.equal(appJsxContent.includes('appendAttributionParams('), true);
+    assert.equal(appJsxContent.includes('isSignupHref('), true);
+  });
+});

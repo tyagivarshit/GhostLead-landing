@@ -42,6 +42,7 @@ import LtdBanner from './components/LtdBanner';
 import Faq from './components/Faq';
 import { AgencyPage } from './components/AgencyPage';
 import { PilotModal } from './components/PilotModal';
+import { appendAttributionParams, isSignupHref } from './lib/referralLinks';
 
 export { Pricing, Navbar, PricingPage, LegalPolicyView, Footer, GhostIcon, AgencyPage, PilotModal };
 
@@ -265,7 +266,7 @@ export default function App() {
       const path = window.location.pathname.toLowerCase();
       const hash = window.location.hash.toLowerCase();
       if ((path === '/' || path === '') && hash === '#dfy-agency') {
-        window.history.replaceState({ view: 'agency' }, '', '/agency');
+        window.history.replaceState({ view: 'agency' }, '', appendAttributionParams('/agency'));
         return 'agency';
       }
       if (path === '/agency' || path === '/agency/') {
@@ -295,7 +296,7 @@ export default function App() {
         const path = window.location.pathname.toLowerCase();
         const hash = window.location.hash.toLowerCase();
         if ((path === '/' || path === '') && hash === '#dfy-agency') {
-          window.history.replaceState({ view: 'agency' }, '', '/agency');
+          window.history.replaceState({ view: 'agency' }, '', appendAttributionParams('/agency'));
           setCurrentView('agency');
         } else if (path === '/agency' || path === '/agency/') {
           setCurrentView('agency');
@@ -335,7 +336,7 @@ export default function App() {
       const path = window.location.pathname.toLowerCase();
       const hash = window.location.hash.toLowerCase();
       if ((path === '/' || path === '') && hash === '#dfy-agency') {
-        window.history.replaceState({ view: 'agency' }, '', '/agency');
+        window.history.replaceState({ view: 'agency' }, '', appendAttributionParams('/agency'));
         window.scrollTo({ top: 0, behavior: 'instant' });
         return;
       }
@@ -367,33 +368,33 @@ export default function App() {
     }
     setCurrentView(view);
 
-    let targetPath = '/';
+    let targetPathname = '/';
     if (view === 'pricing') {
-      targetPath = '/pricing';
+      targetPathname = '/pricing';
     } else if (view === 'agency') {
-      targetPath = '/agency';
+      targetPathname = '/agency';
     } else if (view === 'legal') {
       if (hash === '#terms') {
-        targetPath = '/terms';
+        targetPathname = '/terms';
       } else if (hash === '#refund') {
-        targetPath = '/refund';
+        targetPathname = '/refund';
       } else {
-        targetPath = '/privacy';
+        targetPathname = '/privacy';
       }
-    } else if (hash) {
-      targetPath = `/${hash}`;
     }
 
+    const targetUrl = appendAttributionParams(hash ? `${targetPathname}${hash}` : targetPathname);
+
     if (typeof window !== 'undefined') {
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({ view }, '', targetPath);
+      if (window.location.pathname !== targetPathname) {
+        window.history.pushState({ view }, '', targetUrl);
       } else if (hash) {
-        window.history.replaceState({ view }, '', targetPath);
+        window.history.replaceState({ view }, '', targetUrl);
       } else if (window.location.hash) {
-        window.history.pushState({ view }, '', targetPath);
+        window.history.pushState({ view }, '', targetUrl);
       }
 
-      const scrollTarget = hash || (targetPath === '/terms' ? '#terms' : targetPath === '/refund' ? '#refund' : targetPath === '/privacy' ? '#privacy' : '');
+      const scrollTarget = hash || (targetPathname === '/terms' ? '#terms' : targetPathname === '/refund' ? '#refund' : targetPathname === '/privacy' ? '#privacy' : '');
       if (scrollTarget) {
         setTimeout(() => {
           const el = document.querySelector(scrollTarget);
@@ -814,8 +815,43 @@ export default function App() {
 
   const cleanDomainDisplay = domain.replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0].trim() || 'domain.com';
 
+  // Forward ?ref= and ?promo= onto any /signup or app.ghostlead.co/signup anchor links
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const syncSignupLinks = () => {
+      const anchors = document.querySelectorAll('a[href]');
+      for (const anchor of anchors) {
+        const href = anchor.getAttribute('href');
+        if (href && isSignupHref(href)) {
+          const updated = appendAttributionParams(href);
+          if (updated !== href) {
+            anchor.setAttribute('href', updated);
+          }
+        }
+      }
+    };
+    syncSignupLinks();
+  }, [currentView]);
+
+  const handleSignupLinkClickCapture = (e) => {
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+    const anchor = target.closest('a[href]');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href');
+    if (href && isSignupHref(href)) {
+      const updated = appendAttributionParams(href);
+      if (updated !== href) {
+        anchor.setAttribute('href', updated);
+      }
+    }
+  };
+
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#fbfbfd] text-[#1d1d1f] font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900 relative">
+    <div
+      onClickCapture={handleSignupLinkClickCapture}
+      className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#fbfbfd] text-[#1d1d1f] font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900 relative"
+    >
       
       {/* Soft Ambient Light Glow (GPU accelerated, zero re-rasterization) */}
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-6xl h-[450px] pointer-events-none -z-10 overflow-hidden flex justify-center transform-gpu will-change-transform">
