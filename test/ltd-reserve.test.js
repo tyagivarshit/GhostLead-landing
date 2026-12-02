@@ -199,6 +199,34 @@ describe('Reservation flow routing (submitReservation)', () => {
     });
   });
 
+  it('flag true -> forwards normalized promoCode when provided on pre-booking submission', async () => {
+    let capturedBody = null;
+    const mockFetch = async (_url, options) => {
+      capturedBody = JSON.parse(options.body);
+      return {
+        status: 200,
+        json: async () => ({ ok: true, status: 'reserved' }),
+      };
+    };
+
+    const result = await submitReservation({
+      email: 'promo-buyer@acme.com',
+      tier: 'Agency',
+      promoCode: ' creator_alex ',
+      isEnabled: true,
+      fetchFn: mockFetch,
+      apiBaseUrl: 'https://test-api.example.com',
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.appliedPromoCode, 'CREATOR_ALEX');
+    assert.deepEqual(capturedBody, {
+      email: 'promo-buyer@acme.com',
+      tier: 'agency',
+      promoCode: 'CREATOR_ALEX',
+    });
+  });
+
   it('flag true -> extracts clean uppercase referralCode when a full referral URL is pasted', async () => {
     let capturedBody = null;
     const mockFetch = async (_url, options) => {

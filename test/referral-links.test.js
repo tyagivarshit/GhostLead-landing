@@ -12,6 +12,8 @@ import {
   buildLandingReferralLink,
   normalizeReferralCode,
   isValidReferralCode,
+  normalizePromoCode,
+  isValidPromoCode,
 } from '../src/lib/referralLinks.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -184,5 +186,26 @@ describe('Referral & Promo Parameter Preservation', () => {
     assert.equal(appJsxContent.includes('prebooking-referral-applied-pill'), true);
     assert.equal(appJsxContent.includes('bonus credits unlock when you grab an LTD.'), true);
     assert.equal(appJsxContent.includes('(+1,000 LTD bonus)'), true);
+    assert.equal(appJsxContent.includes('(+2,000 LTD bonus)'), true);
+  });
+
+  it('normalizes creator/newsletter/admin promo codes and surfaces +2,000 bonus credits copy', () => {
+    assert.equal(normalizePromoCode('  alex_yt '), 'ALEX_YT');
+    assert.equal(normalizePromoCode('https://ghostlead.co/?promo=news50&ref=friend1'), 'NEWS50');
+    assert.equal(normalizePromoCode('/?promo=creator20'), 'CREATOR20');
+    assert.equal(normalizePromoCode('   '), '');
+    assert.equal(isValidPromoCode('alex_yt'), true);
+    assert.equal(isValidPromoCode('ab'), false);
+    assert.deepEqual(extractAttributionParams('?promo=creator20'), {
+      ref: null,
+      promo: 'CREATOR20',
+    });
+
+    const sectionContent = fs.readFileSync(
+      path.join(repoRoot, 'src', 'components', 'PrebookingReferralSection.jsx'),
+      'utf8'
+    );
+    assert.equal(sectionContent.includes('normalizePromoCode'), true);
+    assert.equal(sectionContent.includes('+2,000 bonus credits unlock when you grab an LTD'), true);
   });
 });

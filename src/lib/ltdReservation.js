@@ -3,7 +3,7 @@
  * Handles communication with POST /billing/reserve-ltd behind a feature flag.
  */
 
-import { normalizeReferralCode } from './referralLinks.js';
+import { normalizeReferralCode, normalizePromoCode } from './referralLinks.js';
 
 export const CONFIRMATION_MESSAGE =
   "Check your inbox: we're sending a confirmation email to this address";
@@ -126,6 +126,7 @@ export async function postBillingReserveLtd({
   email,
   tier,
   referralCode,
+  promoCode,
   apiBaseUrl,
   fetchFn = (typeof fetch !== 'undefined' ? fetch : undefined),
   timeoutMs = 10000,
@@ -133,6 +134,7 @@ export async function postBillingReserveLtd({
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const normalizedTier = normalizeTier(tier);
   const normalizedRef = normalizeReferralCode(referralCode);
+  const normalizedPromo = normalizePromoCode(promoCode);
 
   if (!validateEmailFormat(normalizedEmail)) {
     return {
@@ -178,6 +180,7 @@ export async function postBillingReserveLtd({
       email: normalizedEmail,
       tier: normalizedTier,
       ...(normalizedRef ? { referralCode: normalizedRef } : {}),
+      ...(normalizedPromo ? { promoCode: normalizedPromo } : {}),
     };
 
     const res = await fetchFn(endpoint, {
@@ -317,6 +320,7 @@ export async function submitReservation({
   email,
   tier,
   referralCode,
+  promoCode,
   isEnabled,
   legacyRegisterFn,
   fetchFn,
@@ -326,6 +330,7 @@ export async function submitReservation({
   const enabled = typeof isEnabled === 'boolean' ? isEnabled : isLtdReserveEnabled();
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const normalizedRef = normalizeReferralCode(referralCode) || null;
+  const normalizedPromo = normalizePromoCode(promoCode) || null;
 
   // Both flag true and flag false require valid email format
   if (!validateEmailFormat(normalizedEmail)) {
@@ -336,18 +341,20 @@ export async function submitReservation({
       message: INVALID_EMAIL_MESSAGE,
       error: INVALID_EMAIL_MESSAGE,
       appliedReferralCode: normalizedRef,
+      appliedPromoCode: normalizedPromo,
     };
   }
 
   if (!enabled) {
     if (typeof legacyRegisterFn === 'function') {
-      const legacyRes = await legacyRegisterFn(normalizedEmail, tier, normalizedRef || undefined);
+      const legacyRes = await legacyRegisterFn(normalizedEmail, tier, normalizedRef || undefined, normalizedPromo || undefined);
       return {
         legacy: true,
         ok: Boolean(legacyRes?.success),
         isDuplicate: Boolean(legacyRes?.isDuplicate),
         error: legacyRes?.error || null,
         appliedReferralCode: normalizedRef,
+        appliedPromoCode: normalizedPromo,
       };
     }
     return {
@@ -355,6 +362,7 @@ export async function submitReservation({
       ok: false,
       error: 'Legacy registration unavailable',
       appliedReferralCode: normalizedRef,
+      appliedPromoCode: normalizedPromo,
     };
   }
 
@@ -363,6 +371,7 @@ export async function submitReservation({
     email: normalizedEmail,
     tier,
     referralCode: normalizedRef || undefined,
+    promoCode: normalizedPromo || undefined,
     apiBaseUrl,
     fetchFn,
     timeoutMs,
@@ -372,5 +381,6 @@ export async function submitReservation({
     legacy: false,
     ...res,
     appliedReferralCode: normalizedRef,
+    appliedPromoCode: normalizedPromo,
   };
 }

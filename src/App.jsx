@@ -54,6 +54,8 @@ import {
   copyTextToClipboard,
   normalizeReferralCode,
   isValidReferralCode,
+  normalizePromoCode,
+  isValidPromoCode,
 } from './lib/referralLinks';
 
 export { Pricing, Navbar, PricingPage, LegalPolicyView, Footer, GhostIcon, AgencyPage, PilotModal };
@@ -440,8 +442,11 @@ export default function App() {
   const [activeAttribution] = useState(() => extractAttributionParams());
   const [referralInput, setReferralInput] = useState(() => normalizeReferralCode(activeAttribution.ref || ''));
   const [appliedReferralCode, setAppliedReferralCode] = useState(null);
+  const activePromoCode = isValidPromoCode(activeAttribution.promo) ? normalizePromoCode(activeAttribution.promo) : '';
+  const [appliedPromoCode, setAppliedPromoCode] = useState(null);
   const activeFormReferralCode = isValidReferralCode(referralInput) ? normalizeReferralCode(referralInput) : '';
   const normalizedAppliedReferralCode = normalizeReferralCode(appliedReferralCode);
+  const normalizedAppliedPromoCode = normalizePromoCode(appliedPromoCode);
   const [prebookingShareUrl, setPrebookingShareUrl] = useState('');
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -803,6 +808,7 @@ export default function App() {
 
     const ltdEnabled = isLtdReserveEnabled();
     const normalizedRef = normalizeReferralCode(referralInput);
+    const normalizedPromo = activePromoCode;
 
     setIsSubmitting(true);
     setSubmitError(null);
@@ -811,6 +817,7 @@ export default function App() {
       email: cleanEmail,
       tier: selectedTier,
       referralCode: normalizedRef || undefined,
+      promoCode: normalizedPromo || undefined,
       isEnabled: ltdEnabled,
       legacyRegisterFn: registerWaitlistUser,
       apiBaseUrl: API_BASE_URL,
@@ -828,6 +835,7 @@ export default function App() {
         const shareCode = generatePrebookingReferralCode(cleanEmail);
         setPrebookingShareUrl(buildLandingReferralLink(shareCode));
         setAppliedReferralCode(normalizeReferralCode(result.appliedReferralCode || normalizedRef) || null);
+        setAppliedPromoCode(normalizePromoCode(result.appliedPromoCode || normalizedPromo) || null);
         setCopiedShareLink(false);
         setIsSubmitted(true);
         triggerConfettiCelebration();
@@ -843,6 +851,7 @@ export default function App() {
       const shareCode = generatePrebookingReferralCode(cleanEmail);
       setPrebookingShareUrl(buildLandingReferralLink(shareCode));
       setAppliedReferralCode(normalizeReferralCode(result.appliedReferralCode || normalizedRef) || null);
+      setAppliedPromoCode(normalizePromoCode(result.appliedPromoCode || normalizedPromo) || null);
       setCopiedShareLink(false);
       setIsSubmitted(true);
       triggerConfettiCelebration();
@@ -2604,7 +2613,7 @@ export default function App() {
       {/* Pre-Booking & LTD Referral Rewards Section */}
       <PrebookingReferralSection
         activeRef={normalizeReferralCode(activeAttribution.ref) || null}
-        activePromo={activeAttribution.promo}
+        activePromo={activePromoCode || null}
         prebookingShareUrl={prebookingShareUrl}
         onOpenModal={openModal}
       />
@@ -2787,9 +2796,9 @@ export default function App() {
                         >
                           Referral Code (Optional)
                         </label>
-                        {activeAttribution.promo && (
+                        {activePromoCode && (
                           <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
-                            Promo: {activeAttribution.promo}
+                            Promo: {activePromoCode} (+2,000 LTD bonus)
                           </span>
                         )}
                       </div>
@@ -2900,6 +2909,12 @@ export default function App() {
                       <div className="flex justify-between gap-2">
                         <span className="text-slate-500">Referral Applied:</span>
                         <span className="font-mono font-semibold text-emerald-700 text-right">{normalizedAppliedReferralCode} (+1,000 LTD bonus)</span>
+                      </div>
+                    )}
+                    {normalizedAppliedPromoCode && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500">Promo Applied:</span>
+                        <span className="font-mono font-semibold text-indigo-700 text-right">{normalizedAppliedPromoCode} (+2,000 LTD bonus)</span>
                       </div>
                     )}
                   </div>
@@ -3030,6 +3045,12 @@ export default function App() {
                       <div className="flex justify-between gap-2">
                         <span className="text-slate-500">Referral Applied:</span>
                         <span className="font-mono font-semibold text-emerald-700 text-right">{normalizedAppliedReferralCode} (+1,000 LTD bonus)</span>
+                      </div>
+                    )}
+                    {normalizedAppliedPromoCode && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-500">Promo Applied:</span>
+                        <span className="font-mono font-semibold text-indigo-700 text-right">{normalizedAppliedPromoCode} (+2,000 LTD bonus)</span>
                       </div>
                     )}
                   </div>

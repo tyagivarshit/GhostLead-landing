@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Gift, Share2, Sparkles, Copy, Check, ArrowRight, Tag } from 'lucide-react';
-import { copyTextToClipboard, normalizeReferralCode } from '../lib/referralLinks';
+import { copyTextToClipboard, normalizeReferralCode, normalizePromoCode } from '../lib/referralLinks';
 
 /**
  * Pre-Booking & Referral Rewards Section.
@@ -22,6 +22,7 @@ export function PrebookingReferralSection({
 }) {
   const [copied, setCopied] = useState(false);
   const cleanActiveRef = normalizeReferralCode(activeRef);
+  const cleanActivePromo = normalizePromoCode(activePromo);
 
   const handleCopy = async () => {
     if (!prebookingShareUrl) return;
@@ -65,7 +66,7 @@ export function PrebookingReferralSection({
               unlock non-expiring bonus verification credits.
             </p>
 
-            {(cleanActiveRef || activePromo) && (
+            {(cleanActiveRef || cleanActivePromo) && (
               <div
                 data-testid="active-attribution-banner"
                 className="flex flex-wrap items-center gap-2.5 pt-1"
@@ -78,11 +79,11 @@ export function PrebookingReferralSection({
                     </span>
                   </div>
                 )}
-                {activePromo && (
+                {cleanActivePromo && (
                   <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200/80 text-xs text-indigo-900 font-medium">
                     <Tag className="w-4 h-4 text-indigo-600 shrink-0" />
                     <span>
-                      Active Promo <strong className="font-mono font-bold">{activePromo}</strong> — carried into checkout &amp; signup
+                      Active Promo <strong className="font-mono font-bold">{cleanActivePromo}</strong> — +2,000 bonus credits unlock when you grab an LTD
                     </span>
                   </div>
                 )}

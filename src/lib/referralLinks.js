@@ -2,23 +2,26 @@ const ATTRIBUTION_PARAMS = ['ref', 'promo'];
 const VALID_REFERRAL_CODE_REGEX = /^[A-Z0-9_-]{3,64}$/;
 
 /**
- * Normalizes a referral code or extracts & normalizes the `ref` query parameter
- * when a full referral URL (or query string) is provided.
+ * Shared helper that normalizes a code or extracts & normalizes a query parameter
+ * (`ref` or `promo`) when a full URL or query string is provided.
  *
  * @param {string} input
+ * @param {'ref' | 'promo'} paramName
  * @returns {string}
  */
-export function normalizeReferralCode(input) {
+function normalizeAttributionCode(input, paramName) {
   if (typeof input !== 'string') return '';
   const trimmed = input.trim();
   if (!trimmed) return '';
 
   const hasProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed);
+  const paramMatcher = new RegExp(`(?:^|[?&])${paramName}=`, 'i');
+  const paramBareMatcher = new RegExp(`(?:^|&)${paramName}=`, 'i');
   const looksLikeUrlOrQuery =
     hasProtocol ||
     trimmed.startsWith('?') ||
     trimmed.startsWith('/') ||
-    /(?:^|[?&])ref=/i.test(trimmed) ||
+    paramMatcher.test(trimmed) ||
     /[/?&=]/.test(trimmed);
 
   if (looksLikeUrlOrQuery) {
@@ -28,28 +31,28 @@ export function normalizeReferralCode(input) {
         parsedUrl = new URL(trimmed);
       } else if (trimmed.startsWith('?') || trimmed.startsWith('/')) {
         parsedUrl = new URL(trimmed, 'https://ghostlead.co');
-      } else if (/(?:^|&)ref=/i.test(trimmed) && !trimmed.includes('.')) {
+      } else if (paramBareMatcher.test(trimmed) && !trimmed.includes('.')) {
         parsedUrl = new URL(`/?${trimmed}`, 'https://ghostlead.co');
       } else {
         parsedUrl = new URL(`https://${trimmed}`);
       }
 
-      let rawRef = parsedUrl.searchParams.get('ref');
-      if (rawRef === null) {
+      let rawVal = parsedUrl.searchParams.get(paramName);
+      if (rawVal === null) {
         for (const [k, v] of parsedUrl.searchParams.entries()) {
-          if (k.toLowerCase() === 'ref') {
-            rawRef = v;
+          if (k.toLowerCase() === paramName) {
+            rawVal = v;
             break;
           }
         }
       }
 
-      if (typeof rawRef === 'string' && rawRef.trim().length > 0) {
-        const cleanRef = rawRef.trim();
-        if (cleanRef !== trimmed && (/^[a-z][a-z0-9+.-]*:\/\//i.test(cleanRef) || /[/?&=]/.test(cleanRef))) {
-          return normalizeReferralCode(cleanRef);
+      if (typeof rawVal === 'string' && rawVal.trim().length > 0) {
+        const cleanVal = rawVal.trim();
+        if (cleanVal !== trimmed && (/^[a-z][a-z0-9+.-]*:\/\//i.test(cleanVal) || /[/?&=]/.test(cleanVal))) {
+          return normalizeAttributionCode(cleanVal, paramName);
         }
-        return cleanRef.toUpperCase().slice(0, 64);
+        return cleanVal.toUpperCase().slice(0, 64);
       }
       return '';
     } catch {
@@ -61,6 +64,28 @@ export function normalizeReferralCode(input) {
 }
 
 /**
+ * Normalizes a referral code or extracts & normalizes the `ref` query parameter
+ * when a full referral URL (or query string) is provided.
+ *
+ * @param {string} input
+ * @returns {string}
+ */
+export function normalizeReferralCode(input) {
+  return normalizeAttributionCode(input, 'ref');
+}
+
+/**
+ * Normalizes a creator/newsletter/admin promo code or extracts & normalizes the `promo`
+ * query parameter when a full URL (or query string) is provided.
+ *
+ * @param {string} input
+ * @returns {string}
+ */
+export function normalizePromoCode(input) {
+  return normalizeAttributionCode(input, 'promo');
+}
+
+/**
  * Checks whether an input normalizes to a valid referral code.
  *
  * @param {string} input
@@ -68,6 +93,17 @@ export function normalizeReferralCode(input) {
  */
 export function isValidReferralCode(input) {
   const code = normalizeReferralCode(input);
+  return VALID_REFERRAL_CODE_REGEX.test(code);
+}
+
+/**
+ * Checks whether an input normalizes to a valid promo code.
+ *
+ * @param {string} input
+ * @returns {boolean}
+ */
+export function isValidPromoCode(input) {
+  const code = normalizePromoCode(input);
   return VALID_REFERRAL_CODE_REGEX.test(code);
 }
 
@@ -91,7 +127,8 @@ export function extractAttributionParams(search) {
 
   const normalizedRef = typeof rawRef === 'string' && rawRef.trim().length > 0 ? normalizeReferralCode(rawRef) : '';
   const ref = normalizedRef.length > 0 ? normalizedRef : null;
-  const promo = typeof rawPromo === 'string' && rawPromo.trim().length > 0 ? rawPromo.trim() : null;
+  const normalizedPromo = typeof rawPromo === 'string' && rawPromo.trim().length > 0 ? normalizePromoCode(rawPromo) : '';
+  const promo = normalizedPromo.length > 0 ? normalizedPromo : null;
 
   return { ref, promo };
 }
