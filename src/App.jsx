@@ -19,6 +19,8 @@ import {
   Mail,
   Key,
   Send,
+  Gift,
+  Share2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { registerWaitlistUser, supabase } from './lib/supabase';
@@ -42,7 +44,15 @@ import LtdBanner from './components/LtdBanner';
 import Faq from './components/Faq';
 import { AgencyPage } from './components/AgencyPage';
 import { PilotModal } from './components/PilotModal';
-import { appendAttributionParams, isSignupHref } from './lib/referralLinks';
+import { PrebookingReferralSection } from './components/PrebookingReferralSection';
+import {
+  appendAttributionParams,
+  isSignupHref,
+  extractAttributionParams,
+  generatePrebookingReferralCode,
+  buildLandingReferralLink,
+  copyTextToClipboard,
+} from './lib/referralLinks';
 
 export { Pricing, Navbar, PricingPage, LegalPolicyView, Footer, GhostIcon, AgencyPage, PilotModal };
 
@@ -425,11 +435,27 @@ export default function App() {
   const [isLimitGateModal, setIsLimitGateModal] = useState(false);
   const [selectedTier, setSelectedTier] = useState('Pro');
   const [emailInput, setEmailInput] = useState('');
+  const [activeAttribution] = useState(() => extractAttributionParams());
+  const [referralInput, setReferralInput] = useState(() => extractAttributionParams().ref || '');
+  const [appliedReferralCode, setAppliedReferralCode] = useState(null);
+  const [prebookingShareUrl, setPrebookingShareUrl] = useState('');
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [isDuplicate, setIsDuplicate] = useState(false);
   const [reservationToken, setReservationToken] = useState('#GL-EB-024');
+
+  const handleCopyShareLink = async () => {
+    if (!prebookingShareUrl) return;
+    const ok = await copyTextToClipboard(prebookingShareUrl);
+    if (ok) {
+      setCopiedShareLink(true);
+      setTimeout(() => {
+        setCopiedShareLink(false);
+      }, 2000);
+    }
+  };
 
   // Isolated 60FPS Confetti
   const triggerConfettiCelebration = () => {
@@ -779,6 +805,7 @@ export default function App() {
     const result = await submitReservation({
       email: cleanEmail,
       tier: selectedTier,
+      referralCode: referralInput.trim() || undefined,
       isEnabled: ltdEnabled,
       legacyRegisterFn: registerWaitlistUser,
       apiBaseUrl: API_BASE_URL,
@@ -793,6 +820,10 @@ export default function App() {
         const waveTag = waveMetrics.isClosed ? 'WL' : (waveMetrics.waveName || 'W1').replace(/\s+/g, '');
         setReservationToken(`#GL-${waveTag}-0${randomTokenNum}`);
         setIsDuplicate(Boolean(result.isDuplicate));
+        const shareCode = generatePrebookingReferralCode(cleanEmail);
+        setPrebookingShareUrl(buildLandingReferralLink(shareCode));
+        setAppliedReferralCode(result.appliedReferralCode || null);
+        setCopiedShareLink(false);
         setIsSubmitted(true);
         triggerConfettiCelebration();
       } else {
@@ -804,6 +835,10 @@ export default function App() {
     // LTD Reserve (Flag = true)
     if (result.ok) {
       setTotalCount((prev) => prev + 1);
+      const shareCode = generatePrebookingReferralCode(cleanEmail);
+      setPrebookingShareUrl(buildLandingReferralLink(shareCode));
+      setAppliedReferralCode(result.appliedReferralCode || null);
+      setCopiedShareLink(false);
       setIsSubmitted(true);
       triggerConfettiCelebration();
     } else {
@@ -2561,6 +2596,14 @@ export default function App() {
       {/* Comparison Section */}
       <Comparison />
 
+      {/* Pre-Booking & LTD Referral Rewards Section */}
+      <PrebookingReferralSection
+        activeRef={activeAttribution.ref}
+        activePromo={activeAttribution.promo}
+        prebookingShareUrl={prebookingShareUrl}
+        onOpenModal={openModal}
+      />
+
       {/* High-urgency LTD Banner - Bottom dark founder scarcity card ("Lock Your Lifetime Founder Access for $0 Today" section) */}
       <LtdBanner
         onOpenModal={openModal}
@@ -2734,6 +2777,35 @@ export default function App() {
                       </p>
                     </div>
 
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label
+                          htmlFor="prebooking-referral-code"
+                          className="block text-xs font-semibold text-slate-500 uppercase tracking-wider"
+                        >
+                          Referral Code (Optional)
+                        </label>
+                        {activeAttribution.promo && (
+                          <span className="text-[10px] font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full">
+                            Promo: {activeAttribution.promo}
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        id="prebooking-referral-code"
+                        type="text"
+                        maxLength={64}
+                        disabled={isSubmitting}
+                        value={referralInput}
+                        onChange={(e) => setReferralInput(e.target.value.toUpperCase())}
+                        placeholder="e.g. GL4F8X2A"
+                        className="w-full px-4 py-2 sm:py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-mono text-slate-900 placeholder:text-slate-400 transition-all disabled:bg-slate-100 disabled:text-slate-400"
+                      />
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Have a referral code? Unlock <strong className="text-slate-700">+1,000 bonus credits</strong> when you grab an LTD (+2,000 for your friend).
+                      </p>
+                    </div>
+
                     <button 
                       type="submit"
                       disabled={isSubmitting}
@@ -2799,7 +2871,51 @@ export default function App() {
                       <span className="text-slate-500">Due Today:</span>
                       <span className="font-semibold text-slate-900">$0 due today</span>
                     </div>
+                    {appliedReferralCode && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Referral Applied:</span>
+                        <span className="font-mono font-semibold text-emerald-700">{appliedReferralCode} (+1,000 LTD bonus)</span>
+                      </div>
+                    )}
                   </div>
+
+                  {prebookingShareUrl && (
+                    <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-left space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                        <Gift className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span>Share &amp; Earn +2,000 Credits</span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        +2,000 credits for you + 1,000 credits for your friend when they grab an LTD.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          aria-label="Your copyable referral link"
+                          value={prebookingShareUrl}
+                          className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs font-mono text-slate-900 select-all focus:outline-none focus:ring-2 focus:ring-blue-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleCopyShareLink}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                        >
+                          {copiedShareLink ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy Link</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="mt-6 pt-5 border-t border-slate-200">
                     <p className="text-sm text-slate-500 text-center">
@@ -2885,7 +3001,51 @@ export default function App() {
                       <span className="text-slate-500">{waveMetrics.isClosed ? 'Waitlist Status:' : 'Early-Bird Discount:'}</span>
                       <span className="font-semibold text-emerald-600">{waveMetrics.isClosed ? 'Standard Waitlist Confirmed' : 'Locked In'}</span>
                     </div>
+                    {appliedReferralCode && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Referral Applied:</span>
+                        <span className="font-mono font-semibold text-emerald-700">{appliedReferralCode} (+1,000 LTD bonus)</span>
+                      </div>
+                    )}
                   </div>
+
+                  {prebookingShareUrl && (
+                    <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-left space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
+                        <Share2 className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span>Share &amp; Earn +2,000 Credits</span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                        +2,000 credits for you + 1,000 credits for your friend when they grab an LTD.
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          aria-label="Your copyable referral link"
+                          value={prebookingShareUrl}
+                          className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs font-mono text-slate-900 select-all focus:outline-none focus:ring-2 focus:ring-blue-100"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleCopyShareLink}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                        >
+                          {copiedShareLink ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy Link</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="mt-6 pt-5 border-t border-slate-200">
                     <p className="text-sm text-slate-500 text-center">

@@ -8,6 +8,8 @@ import {
   appendAttributionParams,
   getSignupUrl,
   isSignupHref,
+  generatePrebookingReferralCode,
+  buildLandingReferralLink,
 } from '../src/lib/referralLinks.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -81,6 +83,7 @@ describe('Referral & Promo Parameter Preservation', () => {
       path.join(repoRoot, 'src', 'components', 'Navbar.jsx'),
       path.join(repoRoot, 'src', 'components', 'Footer.jsx'),
       path.join(repoRoot, 'src', 'components', 'DfyAgencySection.jsx'),
+      path.join(repoRoot, 'src', 'components', 'PrebookingReferralSection.jsx'),
     ];
 
     const forbiddenTokens = [
@@ -105,5 +108,32 @@ describe('Referral & Promo Parameter Preservation', () => {
     const appJsxContent = fs.readFileSync(path.join(repoRoot, 'src', 'App.jsx'), 'utf8');
     assert.equal(appJsxContent.includes('appendAttributionParams('), true);
     assert.equal(appJsxContent.includes('isSignupHref('), true);
+    assert.equal(appJsxContent.includes('PrebookingReferralSection'), true);
+  });
+
+  it('generates deterministic non-PII prebooking referral code and ghostlead.co/?ref= share link', () => {
+    const code1 = generatePrebookingReferralCode('Founder@Company.com');
+    const code2 = generatePrebookingReferralCode('  founder@company.com  ');
+    assert.equal(code1, code2);
+    assert.match(code1, /^GL[A-Z0-9]{8}$/);
+    assert.equal(code1.toLowerCase().includes('founder'), false);
+    assert.equal(code1.toLowerCase().includes('company'), false);
+
+    const shareUrl = buildLandingReferralLink(code1);
+    assert.equal(shareUrl, `https://ghostlead.co/?ref=${code1}`);
+    assert.equal(generatePrebookingReferralCode('invalid-email'), '');
+  });
+
+  it('PrebookingReferralSection and App.jsx display +2,000 / +1,000 LTD referral reward copy', () => {
+    const sectionContent = fs.readFileSync(
+      path.join(repoRoot, 'src', 'components', 'PrebookingReferralSection.jsx'),
+      'utf8'
+    );
+    assert.equal(
+      sectionContent.includes('+2,000 credits for you + 1,000 credits for your friend when they grab an LTD'),
+      true
+    );
+    assert.equal(sectionContent.includes('activeRef'), true);
+    assert.equal(sectionContent.includes('activePromo'), true);
   });
 });

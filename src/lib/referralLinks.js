@@ -110,3 +110,80 @@ export function appendAttributionParams(targetUrl, search) {
 export function getSignupUrl(baseSignupUrl = 'https://app.ghostlead.co/signup', search) {
   return appendAttributionParams(baseSignupUrl, search);
 }
+
+/**
+ * Generates a deterministic, non-PII short referral code from a pre-booking email
+ * so the visitor receives an instant shareable link without exposing their email in URLs.
+ *
+ * @param {string} email
+ * @returns {string}
+ */
+export function generatePrebookingReferralCode(email) {
+  if (typeof email !== 'string') return '';
+  const clean = email.trim().toLowerCase();
+  if (!clean || !clean.includes('@')) return '';
+
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 = (Math.imul(h2 ^ (ch + i), 0x85ebca6b) >>> 0);
+  }
+
+  const part1 = h1.toString(36).toUpperCase().padStart(4, '0').slice(-4);
+  const part2 = h2.toString(36).toUpperCase().padStart(4, '0').slice(-4);
+  return `GL${part1}${part2}`;
+}
+
+/**
+ * Builds a canonical shareable landing referral link (e.g. https://ghostlead.co/?ref=...).
+ *
+ * @param {string} code
+ * @param {string} [baseUrl='https://ghostlead.co']
+ * @returns {string}
+ */
+export function buildLandingReferralLink(code, baseUrl = 'https://ghostlead.co') {
+  const cleanCode = typeof code === 'string' ? code.trim().toUpperCase() : '';
+  const origin = typeof baseUrl === 'string' && baseUrl.trim().length > 0
+    ? baseUrl.trim().replace(/\/+$/, '')
+    : 'https://ghostlead.co';
+
+  if (!cleanCode) {
+    return origin;
+  }
+
+  return `${origin}/?ref=${encodeURIComponent(cleanCode)}`;
+}
+
+/**
+ * Safely copies text to the clipboard using Navigator Clipboard API with a textarea fallback.
+ *
+ * @param {string} text
+ * @returns {Promise<boolean>}
+ */
+export async function copyTextToClipboard(text) {
+  if (!text || typeof text !== 'string') return false;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    if (typeof document !== 'undefined') {
+      const textArea = document.createElement('textarea');
+      textArea.value = text;
+      textArea.setAttribute('readonly', '');
+      textArea.style.position = 'fixed';
+      textArea.style.opacity = '0';
+      document.body.appendChild(textArea);
+      textArea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textArea);
+      return Boolean(ok);
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}

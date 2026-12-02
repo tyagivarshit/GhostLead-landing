@@ -123,12 +123,17 @@ export function normalizeTier(tier) {
 export async function postBillingReserveLtd({
   email,
   tier,
+  referralCode,
   apiBaseUrl,
   fetchFn = (typeof fetch !== 'undefined' ? fetch : undefined),
   timeoutMs = 10000,
 }) {
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const normalizedTier = normalizeTier(tier);
+  const normalizedRef =
+    typeof referralCode === 'string' && referralCode.trim().length > 0
+      ? referralCode.trim().toUpperCase().slice(0, 64)
+      : '';
 
   if (!validateEmailFormat(normalizedEmail)) {
     return {
@@ -170,15 +175,18 @@ export async function postBillingReserveLtd({
   }
 
   try {
+    const payload = {
+      email: normalizedEmail,
+      tier: normalizedTier,
+      ...(normalizedRef ? { referralCode: normalizedRef } : {}),
+    };
+
     const res = await fetchFn(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        email: normalizedEmail,
-        tier: normalizedTier,
-      }),
+      body: JSON.stringify(payload),
       signal: controller ? controller.signal : undefined,
     });
 
@@ -309,6 +317,7 @@ export async function postBillingReserveLtd({
 export async function submitReservation({
   email,
   tier,
+  referralCode,
   isEnabled,
   legacyRegisterFn,
   fetchFn,
@@ -317,6 +326,10 @@ export async function submitReservation({
 }) {
   const enabled = typeof isEnabled === 'boolean' ? isEnabled : isLtdReserveEnabled();
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const normalizedRef =
+    typeof referralCode === 'string' && referralCode.trim().length > 0
+      ? referralCode.trim().toUpperCase().slice(0, 64)
+      : null;
 
   // Both flag true and flag false require valid email format
   if (!validateEmailFormat(normalizedEmail)) {
@@ -326,23 +339,26 @@ export async function submitReservation({
       type: 'validation_error',
       message: INVALID_EMAIL_MESSAGE,
       error: INVALID_EMAIL_MESSAGE,
+      appliedReferralCode: normalizedRef,
     };
   }
 
   if (!enabled) {
     if (typeof legacyRegisterFn === 'function') {
-      const legacyRes = await legacyRegisterFn(normalizedEmail, tier);
+      const legacyRes = await legacyRegisterFn(normalizedEmail, tier, normalizedRef || undefined);
       return {
         legacy: true,
         ok: Boolean(legacyRes?.success),
         isDuplicate: Boolean(legacyRes?.isDuplicate),
         error: legacyRes?.error || null,
+        appliedReferralCode: normalizedRef,
       };
     }
     return {
       legacy: true,
       ok: false,
       error: 'Legacy registration unavailable',
+      appliedReferralCode: normalizedRef,
     };
   }
 
@@ -350,6 +366,7 @@ export async function submitReservation({
   const res = await postBillingReserveLtd({
     email: normalizedEmail,
     tier,
+    referralCode: normalizedRef || undefined,
     apiBaseUrl,
     fetchFn,
     timeoutMs,
@@ -358,5 +375,6 @@ export async function submitReservation({
   return {
     legacy: false,
     ...res,
+    appliedReferralCode: normalizedRef,
   };
 }

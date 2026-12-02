@@ -171,6 +171,34 @@ describe('Reservation flow routing (submitReservation)', () => {
     assert.equal('id' in result, false);
   });
 
+  it('flag true -> forwards normalized referralCode when provided on pre-booking submission', async () => {
+    let capturedBody = null;
+    const mockFetch = async (_url, options) => {
+      capturedBody = JSON.parse(options.body);
+      return {
+        status: 200,
+        json: async () => ({ ok: true, status: 'reserved' }),
+      };
+    };
+
+    const result = await submitReservation({
+      email: 'referred@acme.com',
+      tier: 'Pro',
+      referralCode: ' friend777 ',
+      isEnabled: true,
+      fetchFn: mockFetch,
+      apiBaseUrl: 'https://test-api.example.com',
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.appliedReferralCode, 'FRIEND777');
+    assert.deepEqual(capturedBody, {
+      email: 'referred@acme.com',
+      tier: 'pro',
+      referralCode: 'FRIEND777',
+    });
+  });
+
   it('flag true -> already_registered: true: identical confirmation message (prevents enumeration)', async () => {
     const mockFetch = async () => {
       return {
