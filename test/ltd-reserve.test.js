@@ -199,6 +199,51 @@ describe('Reservation flow routing (submitReservation)', () => {
     });
   });
 
+  it('flag true -> extracts clean uppercase referralCode when a full referral URL is pasted', async () => {
+    let capturedBody = null;
+    const mockFetch = async (_url, options) => {
+      capturedBody = JSON.parse(options.body);
+      return {
+        status: 200,
+        json: async () => ({ ok: true, status: 'reserved' }),
+      };
+    };
+
+    const result = await submitReservation({
+      email: 'referred@acme.com',
+      tier: 'Pro',
+      referralCode: '  https://ghostlead.co/?ref=gllwt8yogd&promo=FOUNDER50  ',
+      isEnabled: true,
+      fetchFn: mockFetch,
+      apiBaseUrl: 'https://test-api.example.com',
+    });
+
+    assert.equal(result.ok, true);
+    assert.equal(result.appliedReferralCode, 'GLLWT8YOGD');
+    assert.deepEqual(capturedBody, {
+      email: 'referred@acme.com',
+      tier: 'pro',
+      referralCode: 'GLLWT8YOGD',
+    });
+
+    // A pasted URL without a ?ref= param should not send a raw URL as referralCode
+    const noRefResult = await submitReservation({
+      email: 'referred@acme.com',
+      tier: 'Pro',
+      referralCode: 'https://ghostlead.co/',
+      isEnabled: true,
+      fetchFn: mockFetch,
+      apiBaseUrl: 'https://test-api.example.com',
+    });
+
+    assert.equal(noRefResult.ok, true);
+    assert.equal(noRefResult.appliedReferralCode, null);
+    assert.deepEqual(capturedBody, {
+      email: 'referred@acme.com',
+      tier: 'pro',
+    });
+  });
+
   it('flag true -> already_registered: true: identical confirmation message (prevents enumeration)', async () => {
     const mockFetch = async () => {
       return {

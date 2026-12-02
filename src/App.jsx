@@ -52,6 +52,8 @@ import {
   generatePrebookingReferralCode,
   buildLandingReferralLink,
   copyTextToClipboard,
+  normalizeReferralCode,
+  isValidReferralCode,
 } from './lib/referralLinks';
 
 export { Pricing, Navbar, PricingPage, LegalPolicyView, Footer, GhostIcon, AgencyPage, PilotModal };
@@ -436,8 +438,10 @@ export default function App() {
   const [selectedTier, setSelectedTier] = useState('Pro');
   const [emailInput, setEmailInput] = useState('');
   const [activeAttribution] = useState(() => extractAttributionParams());
-  const [referralInput, setReferralInput] = useState(() => extractAttributionParams().ref || '');
+  const [referralInput, setReferralInput] = useState(() => normalizeReferralCode(activeAttribution.ref || ''));
   const [appliedReferralCode, setAppliedReferralCode] = useState(null);
+  const activeFormReferralCode = isValidReferralCode(referralInput) ? normalizeReferralCode(referralInput) : '';
+  const normalizedAppliedReferralCode = normalizeReferralCode(appliedReferralCode);
   const [prebookingShareUrl, setPrebookingShareUrl] = useState('');
   const [copiedShareLink, setCopiedShareLink] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -798,6 +802,7 @@ export default function App() {
     }
 
     const ltdEnabled = isLtdReserveEnabled();
+    const normalizedRef = normalizeReferralCode(referralInput);
 
     setIsSubmitting(true);
     setSubmitError(null);
@@ -805,7 +810,7 @@ export default function App() {
     const result = await submitReservation({
       email: cleanEmail,
       tier: selectedTier,
-      referralCode: referralInput.trim() || undefined,
+      referralCode: normalizedRef || undefined,
       isEnabled: ltdEnabled,
       legacyRegisterFn: registerWaitlistUser,
       apiBaseUrl: API_BASE_URL,
@@ -822,7 +827,7 @@ export default function App() {
         setIsDuplicate(Boolean(result.isDuplicate));
         const shareCode = generatePrebookingReferralCode(cleanEmail);
         setPrebookingShareUrl(buildLandingReferralLink(shareCode));
-        setAppliedReferralCode(result.appliedReferralCode || null);
+        setAppliedReferralCode(normalizeReferralCode(result.appliedReferralCode || normalizedRef) || null);
         setCopiedShareLink(false);
         setIsSubmitted(true);
         triggerConfettiCelebration();
@@ -837,7 +842,7 @@ export default function App() {
       setTotalCount((prev) => prev + 1);
       const shareCode = generatePrebookingReferralCode(cleanEmail);
       setPrebookingShareUrl(buildLandingReferralLink(shareCode));
-      setAppliedReferralCode(result.appliedReferralCode || null);
+      setAppliedReferralCode(normalizeReferralCode(result.appliedReferralCode || normalizedRef) || null);
       setCopiedShareLink(false);
       setIsSubmitted(true);
       triggerConfettiCelebration();
@@ -2598,7 +2603,7 @@ export default function App() {
 
       {/* Pre-Booking & LTD Referral Rewards Section */}
       <PrebookingReferralSection
-        activeRef={activeAttribution.ref}
+        activeRef={normalizeReferralCode(activeAttribution.ref) || null}
         activePromo={activeAttribution.promo}
         prebookingShareUrl={prebookingShareUrl}
         onOpenModal={openModal}
@@ -2631,7 +2636,7 @@ export default function App() {
       {/* ========================================================= */}
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-hidden">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
             
             {/* Scrim Overlay */}
             <motion.div 
@@ -2640,7 +2645,7 @@ export default function App() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
               onClick={() => setIsModalOpen(false)}
-              className="absolute inset-0 bg-slate-950/40 backdrop-blur-md transform-gpu will-change-transform"
+              className="fixed inset-0 bg-slate-950/40 backdrop-blur-md transform-gpu will-change-transform"
             />
 
             {/* Dialog Container */}
@@ -2649,11 +2654,8 @@ export default function App() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 30, scale: 0.98 }}
               transition={MODAL_SPRING}
-              className="relative w-full max-w-lg bg-white/95 backdrop-blur-2xl rounded-t-[28px] sm:rounded-[28px] p-6 sm:p-8 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.15)] border border-slate-200/80 z-10 max-h-[90vh] md:max-h-none overflow-y-auto md:overflow-visible [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden transform-gpu will-change-transform text-slate-900"
+              className="relative w-full max-w-lg bg-white/95 backdrop-blur-2xl rounded-[24px] sm:rounded-[28px] p-5 sm:p-6 shadow-[0_25px_50px_-12px_rgba(0,0,0,0.15)] border border-slate-200/80 z-10 max-h-[90vh] overflow-y-auto my-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden transform-gpu will-change-transform text-slate-900"
             >
-              {/* Drag Handle on Mobile */}
-              <div className="w-12 h-1.5 bg-slate-300 rounded-full mx-auto mb-4 sm:hidden flex-shrink-0" />
-
               {!isSubmitted ? (
                 <>
                   {isLimitGateModal && (
@@ -2794,16 +2796,39 @@ export default function App() {
                       <input
                         id="prebooking-referral-code"
                         type="text"
-                        maxLength={64}
+                        maxLength={512}
                         disabled={isSubmitting}
                         value={referralInput}
-                        onChange={(e) => setReferralInput(e.target.value.toUpperCase())}
-                        placeholder="e.g. GL4F8X2A"
+                        onChange={(e) => {
+                          const rawVal = e.target.value;
+                          const normalized = normalizeReferralCode(rawVal);
+                          if (/[/?&=:]/.test(rawVal)) {
+                            setReferralInput(normalized || rawVal);
+                          } else {
+                            setReferralInput(normalized);
+                          }
+                        }}
+                        onBlur={() => {
+                          setReferralInput((prev) => normalizeReferralCode(prev));
+                        }}
+                        placeholder="e.g. GL4F8X2A or paste referral link"
                         className="w-full px-4 py-2 sm:py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-mono text-slate-900 placeholder:text-slate-400 transition-all disabled:bg-slate-100 disabled:text-slate-400"
                       />
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        Have a referral code? Unlock <strong className="text-slate-700">+1,000 bonus credits</strong> when you grab an LTD (+2,000 for your friend).
-                      </p>
+                      {activeFormReferralCode ? (
+                        <div
+                          data-testid="prebooking-referral-applied-pill"
+                          className="mt-1.5 inline-flex items-start gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/90 text-[11px] font-medium text-emerald-800 leading-snug"
+                        >
+                          <span className="text-emerald-600 font-bold shrink-0" aria-hidden="true">✓</span>
+                          <span>
+                            Referral code <strong className="font-mono font-bold text-emerald-900">{activeFormReferralCode}</strong> applied — +1,000 bonus credits unlock when you grab an LTD.
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Have a referral code? Unlock <strong className="text-slate-700">+1,000 bonus credits</strong> when you grab an LTD (+2,000 for your friend).
+                        </p>
+                      )}
                     </div>
 
                     <button 
@@ -2834,29 +2859,29 @@ export default function App() {
                 </>
               ) : isLtdReserveEnabled() ? (
                 /* Instant Confirmation Screen (LTD Reserve - behind flag) */
-                <div className="relative text-center py-2 sm:py-4">
+                <div className="relative text-center py-1 sm:py-2">
                   <button 
                     type="button"
                     onClick={() => { setIsModalOpen(false); setIsSubmitted(false); }}
-                    className="absolute -top-1 -right-1 text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="absolute top-0 right-0 text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                     aria-label="Close modal"
                   >
                     <X className="w-5 h-5" />
                   </button>
 
-                  <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3 border border-emerald-100">
-                    <CheckCircle2 className="w-7 h-7" />
+                  <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-2.5 border border-emerald-100">
+                    <CheckCircle2 className="w-6 h-6" />
                   </div>
 
-                  <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                     Slot Reserved!
                   </h3>
                   
-                  <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
+                  <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
                     {CONFIRMATION_MESSAGE}
                   </p>
 
-                  <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left text-slate-700 space-y-2">
+                  <div className="mt-3 p-3 sm:p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left text-slate-700 space-y-1.5">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Selected Tier:</span>
                       <span className="font-semibold text-blue-600">
@@ -2871,16 +2896,16 @@ export default function App() {
                       <span className="text-slate-500">Due Today:</span>
                       <span className="font-semibold text-slate-900">$0 due today</span>
                     </div>
-                    {appliedReferralCode && (
-                      <div className="flex justify-between">
+                    {normalizedAppliedReferralCode && (
+                      <div className="flex justify-between gap-2">
                         <span className="text-slate-500">Referral Applied:</span>
-                        <span className="font-mono font-semibold text-emerald-700">{appliedReferralCode} (+1,000 LTD bonus)</span>
+                        <span className="font-mono font-semibold text-emerald-700 text-right">{normalizedAppliedReferralCode} (+1,000 LTD bonus)</span>
                       </div>
                     )}
                   </div>
 
                   {prebookingShareUrl && (
-                    <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-left space-y-2">
+                    <div className="mt-3 p-3 sm:p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-left space-y-1.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                         <Gift className="w-4 h-4 text-blue-600 shrink-0" />
                         <span>Share &amp; Earn +2,000 Credits</span>
@@ -2917,16 +2942,16 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="mt-6 pt-5 border-t border-slate-200">
-                    <p className="text-sm text-slate-500 text-center">
+                  <div className="mt-4 pt-3.5 border-t border-slate-200">
+                    <p className="text-xs sm:text-sm text-slate-500 text-center">
                       Stay in the loop with early rollouts & deliverability updates:
                     </p>
-                    <div className="mt-4 flex flex-col sm:flex-row gap-3">
+                    <div className="mt-2.5 flex flex-col sm:flex-row gap-2.5">
                       <a
                         href="https://x.com/GhostLeadHQ"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
                       >
                         <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
@@ -2937,7 +2962,7 @@ export default function App() {
                         href="https://www.linkedin.com/company/ghostlead"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
                       >
                         <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
@@ -2949,46 +2974,46 @@ export default function App() {
 
                   <button 
                     onClick={() => { setIsModalOpen(false); setIsSubmitted(false); }}
-                    className="mt-5 w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition-all shadow-md shadow-blue-500/20 cursor-pointer active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                    className="mt-4 w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition-all shadow-md shadow-blue-500/20 cursor-pointer active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
                   >
                     Done & Return to Site
                   </button>
                 </div>
               ) : (
                 /* Instant Confirmation Screen (Legacy waitlist) */
-                <div className="relative text-center py-2 sm:py-4">
+                <div className="relative text-center py-1 sm:py-2">
                   <button 
                     type="button"
                     onClick={() => { setIsModalOpen(false); setIsSubmitted(false); }}
-                    className="absolute -top-1 -right-1 text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="absolute top-0 right-0 text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                     aria-label="Close modal"
                   >
                     <X className="w-5 h-5" />
                   </button>
 
-                  <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-3 border border-emerald-100">
-                    <CheckCircle2 className="w-7 h-7" />
+                  <div className="w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-2.5 border border-emerald-100">
+                    <CheckCircle2 className="w-6 h-6" />
                   </div>
                   
-                  <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold mb-2 border border-slate-200">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold mb-1.5 border border-slate-200">
                     Reservation Token {reservationToken}
                   </div>
 
-                  <h3 className="text-2xl font-bold text-slate-900 tracking-tight">
+                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                     {isDuplicate ? "Slot Already Secured!" : "Slot Reserved!"}
                   </h3>
                   
                   {isDuplicate ? (
-                    <p className="mt-1.5 text-xs sm:text-sm text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl leading-relaxed max-w-sm mx-auto">
+                    <p className="mt-1 text-xs sm:text-sm text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl leading-relaxed max-w-sm mx-auto">
                       Good news! This email is already on the early-bird waitlist. We have verified your spot and refreshed your priority token.
                     </p>
                   ) : (
-                    <p className="mt-1.5 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-sm mx-auto">
+                    <p className="mt-1 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-sm mx-auto">
                       We will notify you 2 hours prior to public launch to lock your early-bird rate.
                     </p>
                   )}
 
-                  <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left text-slate-700 space-y-2">
+                  <div className="mt-3 p-3 sm:p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left text-slate-700 space-y-1.5">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Selected Tier:</span>
                       <span className="font-semibold text-blue-600">{selectedTier} (${MODAL_TIERS.find((t) => t.id.toLowerCase() === selectedTier.toLowerCase())?.price || MODAL_TIERS.find((t) => t.id === selectedTier)?.price || 139} {pricingPlans.isClosed ? 'Monthly' : 'Lifetime'})</span>
@@ -3001,16 +3026,16 @@ export default function App() {
                       <span className="text-slate-500">{waveMetrics.isClosed ? 'Waitlist Status:' : 'Early-Bird Discount:'}</span>
                       <span className="font-semibold text-emerald-600">{waveMetrics.isClosed ? 'Standard Waitlist Confirmed' : 'Locked In'}</span>
                     </div>
-                    {appliedReferralCode && (
-                      <div className="flex justify-between">
+                    {normalizedAppliedReferralCode && (
+                      <div className="flex justify-between gap-2">
                         <span className="text-slate-500">Referral Applied:</span>
-                        <span className="font-mono font-semibold text-emerald-700">{appliedReferralCode} (+1,000 LTD bonus)</span>
+                        <span className="font-mono font-semibold text-emerald-700 text-right">{normalizedAppliedReferralCode} (+1,000 LTD bonus)</span>
                       </div>
                     )}
                   </div>
 
                   {prebookingShareUrl && (
-                    <div className="mt-4 p-3.5 sm:p-4 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-left space-y-2">
+                    <div className="mt-3 p-3 sm:p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-left space-y-1.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                         <Share2 className="w-4 h-4 text-blue-600 shrink-0" />
                         <span>Share &amp; Earn +2,000 Credits</span>
@@ -3047,16 +3072,16 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="mt-6 pt-5 border-t border-slate-200">
-                    <p className="text-sm text-slate-500 text-center">
+                  <div className="mt-4 pt-3.5 border-t border-slate-200">
+                    <p className="text-xs sm:text-sm text-slate-500 text-center">
                       Stay in the loop with early rollouts & deliverability updates:
                     </p>
-                    <div className="mt-4 flex flex-col sm:flex-row gap-3">
+                    <div className="mt-2.5 flex flex-col sm:flex-row gap-2.5">
                       <a
                         href="https://x.com/GhostLeadHQ"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
                       >
                         <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
@@ -3067,7 +3092,7 @@ export default function App() {
                         href="https://www.linkedin.com/company/ghostlead"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
+                        className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-200 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
                       >
                         <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
@@ -3079,7 +3104,7 @@ export default function App() {
 
                   <button 
                     onClick={() => { setIsModalOpen(false); setIsSubmitted(false); }}
-                    className="mt-5 w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition-all shadow-md shadow-blue-500/20 cursor-pointer active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+                    className="mt-4 w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm rounded-xl transition-all shadow-md shadow-blue-500/20 cursor-pointer active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
                   >
                     Done & Return to Site
                   </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Gift, Share2, Sparkles, Copy, Check, ArrowRight, Tag } from 'lucide-react';
-import { copyTextToClipboard } from '../lib/referralLinks';
+import { copyTextToClipboard, normalizeReferralCode } from '../lib/referralLinks';
 
 /**
  * Pre-Booking & Referral Rewards Section.
@@ -21,6 +21,7 @@ export function PrebookingReferralSection({
   onOpenModal,
 }) {
   const [copied, setCopied] = useState(false);
+  const cleanActiveRef = normalizeReferralCode(activeRef);
 
   const handleCopy = async () => {
     if (!prebookingShareUrl) return;
@@ -64,16 +65,16 @@ export function PrebookingReferralSection({
               unlock non-expiring bonus verification credits.
             </p>
 
-            {(activeRef || activePromo) && (
+            {(cleanActiveRef || activePromo) && (
               <div
                 data-testid="active-attribution-banner"
                 className="flex flex-wrap items-center gap-2.5 pt-1"
               >
-                {activeRef && (
+                {cleanActiveRef && (
                   <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200/80 text-xs text-emerald-900 font-medium">
                     <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>
-                      Active Referral <strong className="font-mono font-bold">{activeRef}</strong> — +1,000 bonus credits unlock when you grab an LTD
+                      Active Referral <strong className="font-mono font-bold">{cleanActiveRef}</strong> — +1,000 bonus credits unlock when you grab an LTD
                     </span>
                   </div>
                 )}

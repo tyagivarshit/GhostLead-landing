@@ -10,6 +10,8 @@ import {
   isSignupHref,
   generatePrebookingReferralCode,
   buildLandingReferralLink,
+  normalizeReferralCode,
+  isValidReferralCode,
 } from '../src/lib/referralLinks.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -135,5 +137,52 @@ describe('Referral & Promo Parameter Preservation', () => {
     );
     assert.equal(sectionContent.includes('activeRef'), true);
     assert.equal(sectionContent.includes('activePromo'), true);
+    assert.equal(sectionContent.includes('normalizeReferralCode'), true);
+  });
+
+  it('normalizes raw referral codes and extracts clean uppercase codes from full referral URLs', () => {
+    assert.equal(normalizeReferralCode('gllwt8yogd'), 'GLLWT8YOGD');
+    assert.equal(normalizeReferralCode('  gllwt8yogd  '), 'GLLWT8YOGD');
+    assert.equal(normalizeReferralCode('https://ghostlead.co/?ref=GLLWT8YOGD'), 'GLLWT8YOGD');
+    assert.equal(
+      normalizeReferralCode('  https://ghostlead.co/?utm_source=x&ref=gllwt8yogd&promo=FOUNDER50#pricing  '),
+      'GLLWT8YOGD'
+    );
+    assert.equal(normalizeReferralCode('ghostlead.co/?ref=gllwt8yogd'), 'GLLWT8YOGD');
+    assert.equal(normalizeReferralCode('/?ref=gllwt8yogd'), 'GLLWT8YOGD');
+    assert.equal(normalizeReferralCode('?ref=gllwt8yogd'), 'GLLWT8YOGD');
+    assert.equal(normalizeReferralCode('ref=gllwt8yogd'), 'GLLWT8YOGD');
+    assert.equal(normalizeReferralCode('https://ghostlead.co/'), '');
+    assert.equal(normalizeReferralCode('https://ghostlead.co/?ref='), '');
+    assert.equal(normalizeReferralCode('   '), '');
+    assert.equal(normalizeReferralCode(null), '');
+
+    assert.equal(isValidReferralCode('gllwt8yogd'), true);
+    assert.equal(isValidReferralCode('https://ghostlead.co/?ref=GLLWT8YOGD'), true);
+    assert.equal(isValidReferralCode('https://ghostlead.co/'), false);
+    assert.equal(isValidReferralCode('user@company.com'), false);
+    assert.equal(isValidReferralCode('ab'), false);
+
+    assert.deepEqual(extractAttributionParams('?ref=gllwt8yogd&promo=FOUNDER50'), {
+      ref: 'GLLWT8YOGD',
+      promo: 'FOUNDER50',
+    });
+    assert.equal(
+      buildLandingReferralLink('https://ghostlead.co/?ref=gllwt8yogd'),
+      'https://ghostlead.co/?ref=GLLWT8YOGD'
+    );
+  });
+
+  it('App.jsx pre-booking modal prevents viewport overflow and shows live normalized referral feedback', () => {
+    const appJsxContent = fs.readFileSync(path.join(repoRoot, 'src', 'App.jsx'), 'utf8');
+    assert.equal(appJsxContent.includes('flex items-center justify-center p-4 overflow-y-auto'), true);
+    assert.equal(appJsxContent.includes('max-h-[90vh] overflow-y-auto my-auto'), true);
+    assert.equal(appJsxContent.includes('md:max-h-none'), false);
+    assert.equal(appJsxContent.includes('md:overflow-visible'), false);
+    assert.equal(appJsxContent.includes('normalizeReferralCode('), true);
+    assert.equal(appJsxContent.includes('isValidReferralCode('), true);
+    assert.equal(appJsxContent.includes('prebooking-referral-applied-pill'), true);
+    assert.equal(appJsxContent.includes('bonus credits unlock when you grab an LTD.'), true);
+    assert.equal(appJsxContent.includes('(+1,000 LTD bonus)'), true);
   });
 });

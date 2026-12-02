@@ -3,6 +3,8 @@
  * Handles communication with POST /billing/reserve-ltd behind a feature flag.
  */
 
+import { normalizeReferralCode } from './referralLinks.js';
+
 export const CONFIRMATION_MESSAGE =
   "Check your inbox: we're sending a confirmation email to this address";
 
@@ -130,10 +132,7 @@ export async function postBillingReserveLtd({
 }) {
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const normalizedTier = normalizeTier(tier);
-  const normalizedRef =
-    typeof referralCode === 'string' && referralCode.trim().length > 0
-      ? referralCode.trim().toUpperCase().slice(0, 64)
-      : '';
+  const normalizedRef = normalizeReferralCode(referralCode);
 
   if (!validateEmailFormat(normalizedEmail)) {
     return {
@@ -326,10 +325,7 @@ export async function submitReservation({
 }) {
   const enabled = typeof isEnabled === 'boolean' ? isEnabled : isLtdReserveEnabled();
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  const normalizedRef =
-    typeof referralCode === 'string' && referralCode.trim().length > 0
-      ? referralCode.trim().toUpperCase().slice(0, 64)
-      : null;
+  const normalizedRef = normalizeReferralCode(referralCode) || null;
 
   // Both flag true and flag false require valid email format
   if (!validateEmailFormat(normalizedEmail)) {
