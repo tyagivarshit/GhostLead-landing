@@ -1,15 +1,21 @@
 import { useState } from 'react';
 import { Gift, Share2, Sparkles, Copy, Check, ArrowRight, Tag } from 'lucide-react';
-import { copyTextToClipboard, normalizeReferralCode, normalizePromoCode } from '../lib/referralLinks';
+import {
+  copyTextToClipboard,
+  normalizeReferralCode,
+  normalizePromoCode,
+  extractCleanPromoCode,
+} from '../lib/referralLinks';
 
 /**
  * Pre-Booking & Referral Rewards Section.
  * Explains the LTD-gated 2,000 / 1,000 credit reward loop, displays active ?ref= / ?promo=
- * attribution when present, and surfaces any instant shareable referral link generated after pre-booking.
+ * attribution when present, and surfaces any instant shareable referral code generated after pre-booking.
  *
  * @param {{
  *   activeRef?: string | null,
  *   activePromo?: string | null,
+ *   prebookingCode?: string | null,
  *   prebookingShareUrl?: string | null,
  *   onOpenModal?: (tier?: string, headline?: string) => void
  * }} props
@@ -17,16 +23,18 @@ import { copyTextToClipboard, normalizeReferralCode, normalizePromoCode } from '
 export function PrebookingReferralSection({
   activeRef = null,
   activePromo = null,
+  prebookingCode = null,
   prebookingShareUrl = null,
   onOpenModal,
 }) {
   const [copied, setCopied] = useState(false);
   const cleanActiveRef = normalizeReferralCode(activeRef);
   const cleanActivePromo = normalizePromoCode(activePromo);
+  const cleanShareCode = extractCleanPromoCode(prebookingCode || prebookingShareUrl || '');
 
   const handleCopy = async () => {
-    if (!prebookingShareUrl) return;
-    const ok = await copyTextToClipboard(prebookingShareUrl);
+    if (!cleanShareCode) return;
+    const ok = await copyTextToClipboard(cleanShareCode);
     if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -61,7 +69,7 @@ export function PrebookingReferralSection({
             </h2>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-              Lock your Lifetime Deal pre-booking today for $0 and share your personal invite link.
+              Lock your Lifetime Deal pre-booking today for $0 and share your personal referral code.
               Once your friend pre-books or signs up and activates an LTD, both accounts automatically
               unlock non-expiring bonus verification credits.
             </p>
@@ -116,21 +124,21 @@ export function PrebookingReferralSection({
                 </div>
               </div>
 
-              {prebookingShareUrl ? (
+              {cleanShareCode ? (
                 <div className="space-y-2 pt-1">
                   <label
-                    htmlFor="section-referral-share-url"
+                    htmlFor="section-referral-code"
                     className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500"
                   >
-                    Your Instant Referral Link
+                    Your Instant Referral Code
                   </label>
                   <div className="flex items-center gap-2">
                     <input
-                      id="section-referral-share-url"
+                      id="section-referral-code"
                       type="text"
                       readOnly
-                      value={prebookingShareUrl}
-                      className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-900 select-all focus:outline-none focus:ring-2 focus:ring-blue-100"
+                      value={cleanShareCode}
+                      className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-bold tracking-wider text-slate-900 select-all focus:outline-none focus:ring-2 focus:ring-blue-100"
                     />
                     <button
                       type="button"
@@ -140,12 +148,12 @@ export function PrebookingReferralSection({
                       {copied ? (
                         <>
                           <Check className="w-3.5 h-3.5" />
-                          <span>Copied!</span>
+                          <span>Copied</span>
                         </>
                       ) : (
                         <>
                           <Copy className="w-3.5 h-3.5" />
-                          <span>Copy</span>
+                          <span>Copy Code</span>
                         </>
                       )}
                     </button>
@@ -154,11 +162,11 @@ export function PrebookingReferralSection({
               ) : (
                 <button
                   type="button"
-                  onClick={() => onOpenModal && onOpenModal('Pro', 'Lock Your Pre-Booking & Get Referral Link')}
+                  onClick={() => onOpenModal && onOpenModal('Pro', 'Lock Your Pre-Booking & Get Referral Code')}
                   className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                 >
                   <Share2 className="w-4 h-4 text-blue-400" />
-                  <span>Pre-Book ($0) &amp; Get Referral Link</span>
+                  <span>Pre-Book ($0) &amp; Get Referral Code</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               )}

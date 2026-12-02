@@ -9,7 +9,10 @@ import {
   getSignupUrl,
   isSignupHref,
   generatePrebookingReferralCode,
+  generateGhostleadCode,
+  extractCleanPromoCode,
   buildLandingReferralLink,
+  copyTextToClipboard,
   normalizeReferralCode,
   isValidReferralCode,
   normalizePromoCode,
@@ -115,20 +118,48 @@ describe('Referral & Promo Parameter Preservation', () => {
     assert.equal(appJsxContent.includes('PrebookingReferralSection'), true);
   });
 
-  it('generates deterministic non-PII prebooking referral code and ghostlead.co/?ref= share link', () => {
+  it('generates branded GHOSTLEAD<digits> codes with crypto.getRandomValues and Math.random fallback', () => {
+    const generated = new Set();
+    for (let i = 0; i < 50; i += 1) {
+      const code4 = generateGhostleadCode(4);
+      assert.match(code4, /^GHOSTLEAD\d{4}$/);
+      generated.add(code4);
+
+      const code5 = generateGhostleadCode(5);
+      assert.match(code5, /^GHOSTLEAD\d{5}$/);
+    }
+    assert.ok(generated.size > 10, 'Generated codes should be varied');
+
+    // Deterministic email prebooking helper also uses GHOSTLEAD<4 digits> format
     const code1 = generatePrebookingReferralCode('Founder@Company.com');
     const code2 = generatePrebookingReferralCode('  founder@company.com  ');
     assert.equal(code1, code2);
-    assert.match(code1, /^GL[A-Z0-9]{8}$/);
+    assert.match(code1, /^GHOSTLEAD\d{4}$/);
     assert.equal(code1.toLowerCase().includes('founder'), false);
     assert.equal(code1.toLowerCase().includes('company'), false);
-
-    const shareUrl = buildLandingReferralLink(code1);
-    assert.equal(shareUrl, `https://ghostlead.co/?ref=${code1}`);
     assert.equal(generatePrebookingReferralCode('invalid-email'), '');
   });
 
-  it('PrebookingReferralSection and App.jsx display +2,000 / +1,000 LTD referral reward copy', () => {
+  it('extractCleanPromoCode strips https://, domain, path, and ?promo= / ?ref= wrappers', () => {
+    assert.equal(extractCleanPromoCode('ghostlead4829'), 'GHOSTLEAD4829');
+    assert.equal(extractCleanPromoCode('  GHOSTLEAD4829  '), 'GHOSTLEAD4829');
+    assert.equal(extractCleanPromoCode('https://ghostlead.co/?promo=GHOSTLEAD4829'), 'GHOSTLEAD4829');
+    assert.equal(extractCleanPromoCode('https://ghostlead.co/?ref=GHOSTLEAD7391'), 'GHOSTLEAD7391');
+    assert.equal(
+      extractCleanPromoCode('https://ghostlead.co/?utm_source=x&promo=ghostlead4829#pricing'),
+      'GHOSTLEAD4829'
+    );
+    assert.equal(extractCleanPromoCode('ghostlead.co/?promo=ghostlead4829'), 'GHOSTLEAD4829');
+    assert.equal(extractCleanPromoCode('/?promo=ghostlead4829'), 'GHOSTLEAD4829');
+    assert.equal(extractCleanPromoCode('?promo=ghostlead4829'), 'GHOSTLEAD4829');
+    assert.equal(extractCleanPromoCode('promo=ghostlead4829'), 'GHOSTLEAD4829');
+    assert.equal(extractCleanPromoCode('https://ghostlead.co/promo/ghostlead4829'), 'GHOSTLEAD4829');
+    assert.equal(extractCleanPromoCode('https://ghostlead.co/'), '');
+    assert.equal(extractCleanPromoCode(''), '');
+    assert.equal(extractCleanPromoCode(null), '');
+  });
+
+  it('PrebookingReferralSection and App.jsx display and copy only clean codes (no https:// URLs)', async () => {
     const sectionContent = fs.readFileSync(
       path.join(repoRoot, 'src', 'components', 'PrebookingReferralSection.jsx'),
       'utf8'
@@ -140,6 +171,45 @@ describe('Referral & Promo Parameter Preservation', () => {
     assert.equal(sectionContent.includes('activeRef'), true);
     assert.equal(sectionContent.includes('activePromo'), true);
     assert.equal(sectionContent.includes('normalizeReferralCode'), true);
+    assert.equal(sectionContent.includes('extractCleanPromoCode'), true);
+    assert.equal(sectionContent.includes('Copy Code'), true);
+    assert.equal(sectionContent.includes('Copied'), true);
+    assert.equal(sectionContent.includes('Your Instant Referral Code'), true);
+    assert.equal(sectionContent.includes('Copy Link'), false);
+
+    const appJsxContent = fs.readFileSync(path.join(repoRoot, 'src', 'App.jsx'), 'utf8');
+    assert.equal(appJsxContent.includes('generateGhostleadCode'), true);
+    assert.equal(appJsxContent.includes('extractCleanPromoCode'), true);
+    assert.equal(appJsxContent.includes('buildLandingReferralLink'), false);
+    assert.equal(appJsxContent.includes('Copy Link'), false);
+    assert.equal(appJsxContent.includes('Copy Code'), true);
+    assert.equal(appJsxContent.includes('Your copyable referral code'), true);
+
+    // Clipboard copy helper copies clean extracted code with no https://
+    let copiedText = '';
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        clipboard: {
+          writeText: async (txt) => {
+            copiedText = txt;
+          },
+        },
+      },
+      configurable: true,
+    });
+    try {
+      const clean = extractCleanPromoCode('https://ghostlead.co/?ref=GHOSTLEAD4829');
+      const ok = await copyTextToClipboard(clean);
+      assert.equal(ok, true);
+      assert.equal(copiedText, 'GHOSTLEAD4829');
+      assert.equal(copiedText.includes('https://'), false);
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', {
+        value: originalNavigator,
+        configurable: true,
+      });
+    }
   });
 
   it('normalizes raw referral codes and extracts clean uppercase codes from full referral URLs', () => {

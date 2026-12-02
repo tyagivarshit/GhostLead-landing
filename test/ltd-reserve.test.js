@@ -270,6 +270,24 @@ describe('Reservation flow routing (submitReservation)', () => {
       email: 'referred@acme.com',
       tier: 'pro',
     });
+
+    // A pasted legacy ?promo= URL normalizes cleanly down to GHOSTLEAD4829
+    const legacyPromoUrlResult = await submitReservation({
+      email: 'promo-url@acme.com',
+      tier: 'Pro',
+      promoCode: 'https://ghostlead.co/?promo=ghostlead4829',
+      isEnabled: true,
+      fetchFn: mockFetch,
+      apiBaseUrl: 'https://test-api.example.com',
+    });
+
+    assert.equal(legacyPromoUrlResult.ok, true);
+    assert.equal(legacyPromoUrlResult.appliedPromoCode, 'GHOSTLEAD4829');
+    assert.deepEqual(capturedBody, {
+      email: 'promo-url@acme.com',
+      tier: 'pro',
+      promoCode: 'GHOSTLEAD4829',
+    });
   });
 
   it('flag true -> already_registered: true: identical confirmation message (prevents enumeration)', async () => {

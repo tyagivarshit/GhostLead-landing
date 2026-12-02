@@ -49,8 +49,8 @@ import {
   appendAttributionParams,
   isSignupHref,
   extractAttributionParams,
-  generatePrebookingReferralCode,
-  buildLandingReferralLink,
+  generateGhostleadCode,
+  extractCleanPromoCode,
   copyTextToClipboard,
   normalizeReferralCode,
   isValidReferralCode,
@@ -447,21 +447,22 @@ export default function App() {
   const activeFormReferralCode = isValidReferralCode(referralInput) ? normalizeReferralCode(referralInput) : '';
   const normalizedAppliedReferralCode = normalizeReferralCode(appliedReferralCode);
   const normalizedAppliedPromoCode = normalizePromoCode(appliedPromoCode);
-  const [prebookingShareUrl, setPrebookingShareUrl] = useState('');
-  const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const [prebookingCode, setPrebookingCode] = useState('');
+  const [copiedCode, setCopiedCode] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [isDuplicate, setIsDuplicate] = useState(false);
   const [reservationToken, setReservationToken] = useState('#GL-EB-024');
 
-  const handleCopyShareLink = async () => {
-    if (!prebookingShareUrl) return;
-    const ok = await copyTextToClipboard(prebookingShareUrl);
+  const handleCopyPrebookingCode = async () => {
+    const cleanCode = extractCleanPromoCode(prebookingCode);
+    if (!cleanCode) return;
+    const ok = await copyTextToClipboard(cleanCode);
     if (ok) {
-      setCopiedShareLink(true);
+      setCopiedCode(true);
       setTimeout(() => {
-        setCopiedShareLink(false);
+        setCopiedCode(false);
       }, 2000);
     }
   };
@@ -807,7 +808,7 @@ export default function App() {
     }
 
     const ltdEnabled = isLtdReserveEnabled();
-    const normalizedRef = normalizeReferralCode(referralInput);
+    const normalizedRef = normalizeReferralCode(referralInput) || extractCleanPromoCode(referralInput);
     const normalizedPromo = activePromoCode;
 
     setIsSubmitting(true);
@@ -832,11 +833,11 @@ export default function App() {
         const waveTag = waveMetrics.isClosed ? 'WL' : (waveMetrics.waveName || 'W1').replace(/\s+/g, '');
         setReservationToken(`#GL-${waveTag}-0${randomTokenNum}`);
         setIsDuplicate(Boolean(result.isDuplicate));
-        const shareCode = generatePrebookingReferralCode(cleanEmail);
-        setPrebookingShareUrl(buildLandingReferralLink(shareCode));
+        const shareCode = generateGhostleadCode(4);
+        setPrebookingCode(shareCode);
         setAppliedReferralCode(normalizeReferralCode(result.appliedReferralCode || normalizedRef) || null);
         setAppliedPromoCode(normalizePromoCode(result.appliedPromoCode || normalizedPromo) || null);
-        setCopiedShareLink(false);
+        setCopiedCode(false);
         setIsSubmitted(true);
         triggerConfettiCelebration();
       } else {
@@ -848,11 +849,11 @@ export default function App() {
     // LTD Reserve (Flag = true)
     if (result.ok) {
       setTotalCount((prev) => prev + 1);
-      const shareCode = generatePrebookingReferralCode(cleanEmail);
-      setPrebookingShareUrl(buildLandingReferralLink(shareCode));
+      const shareCode = generateGhostleadCode(4);
+      setPrebookingCode(shareCode);
       setAppliedReferralCode(normalizeReferralCode(result.appliedReferralCode || normalizedRef) || null);
       setAppliedPromoCode(normalizePromoCode(result.appliedPromoCode || normalizedPromo) || null);
-      setCopiedShareLink(false);
+      setCopiedCode(false);
       setIsSubmitted(true);
       triggerConfettiCelebration();
     } else {
@@ -2614,7 +2615,7 @@ export default function App() {
       <PrebookingReferralSection
         activeRef={normalizeReferralCode(activeAttribution.ref) || null}
         activePromo={activePromoCode || null}
-        prebookingShareUrl={prebookingShareUrl}
+        prebookingCode={prebookingCode}
         onOpenModal={openModal}
       />
 
@@ -2810,7 +2811,7 @@ export default function App() {
                         value={referralInput}
                         onChange={(e) => {
                           const rawVal = e.target.value;
-                          const normalized = normalizeReferralCode(rawVal);
+                          const normalized = normalizeReferralCode(rawVal) || extractCleanPromoCode(rawVal);
                           if (/[/?&=:]/.test(rawVal)) {
                             setReferralInput(normalized || rawVal);
                           } else {
@@ -2818,9 +2819,9 @@ export default function App() {
                           }
                         }}
                         onBlur={() => {
-                          setReferralInput((prev) => normalizeReferralCode(prev));
+                          setReferralInput((prev) => normalizeReferralCode(prev) || extractCleanPromoCode(prev));
                         }}
-                        placeholder="e.g. GL4F8X2A or paste referral link"
+                        placeholder="e.g. GHOSTLEAD4829"
                         className="w-full px-4 py-2 sm:py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-sm font-mono text-slate-900 placeholder:text-slate-400 transition-all disabled:bg-slate-100 disabled:text-slate-400"
                       />
                       {activeFormReferralCode ? (
@@ -2919,11 +2920,11 @@ export default function App() {
                     )}
                   </div>
 
-                  {prebookingShareUrl && (
+                  {prebookingCode && (
                     <div className="mt-3 p-3 sm:p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-left space-y-1.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                         <Gift className="w-4 h-4 text-blue-600 shrink-0" />
-                        <span>Share &amp; Earn +2,000 Credits</span>
+                        <span>Your Referral Code — Share &amp; Earn +2,000 Credits</span>
                       </div>
                       <p className="text-[11px] text-slate-600 leading-relaxed">
                         +2,000 credits for you + 1,000 credits for your friend when they grab an LTD.
@@ -2932,24 +2933,24 @@ export default function App() {
                         <input
                           type="text"
                           readOnly
-                          aria-label="Your copyable referral link"
-                          value={prebookingShareUrl}
-                          className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs font-mono text-slate-900 select-all focus:outline-none focus:ring-2 focus:ring-blue-100"
+                          aria-label="Your copyable referral code"
+                          value={extractCleanPromoCode(prebookingCode)}
+                          className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs font-mono font-bold tracking-wider text-slate-900 select-all focus:outline-none focus:ring-2 focus:ring-blue-100"
                         />
                         <button
                           type="button"
-                          onClick={handleCopyShareLink}
+                          onClick={handleCopyPrebookingCode}
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
                         >
-                          {copiedShareLink ? (
+                          {copiedCode ? (
                             <>
                               <Check className="w-3.5 h-3.5" />
-                              <span>Copied!</span>
+                              <span>Copied</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-3.5 h-3.5" />
-                              <span>Copy Link</span>
+                              <span>Copy Code</span>
                             </>
                           )}
                         </button>
@@ -3055,11 +3056,11 @@ export default function App() {
                     )}
                   </div>
 
-                  {prebookingShareUrl && (
+                  {prebookingCode && (
                     <div className="mt-3 p-3 sm:p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200/80 text-left space-y-1.5">
                       <div className="flex items-center gap-2 text-xs font-bold text-slate-900">
                         <Share2 className="w-4 h-4 text-blue-600 shrink-0" />
-                        <span>Share &amp; Earn +2,000 Credits</span>
+                        <span>Your Referral Code — Share &amp; Earn +2,000 Credits</span>
                       </div>
                       <p className="text-[11px] text-slate-600 leading-relaxed">
                         +2,000 credits for you + 1,000 credits for your friend when they grab an LTD.
@@ -3068,24 +3069,24 @@ export default function App() {
                         <input
                           type="text"
                           readOnly
-                          aria-label="Your copyable referral link"
-                          value={prebookingShareUrl}
-                          className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs font-mono text-slate-900 select-all focus:outline-none focus:ring-2 focus:ring-blue-100"
+                          aria-label="Your copyable referral code"
+                          value={extractCleanPromoCode(prebookingCode)}
+                          className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-blue-200 bg-white text-xs font-mono font-bold tracking-wider text-slate-900 select-all focus:outline-none focus:ring-2 focus:ring-blue-100"
                         />
                         <button
                           type="button"
-                          onClick={handleCopyShareLink}
+                          onClick={handleCopyPrebookingCode}
                           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
                         >
-                          {copiedShareLink ? (
+                          {copiedCode ? (
                             <>
                               <Check className="w-3.5 h-3.5" />
-                              <span>Copied!</span>
+                              <span>Copied</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-3.5 h-3.5" />
-                              <span>Copy Link</span>
+                              <span>Copy Code</span>
                             </>
                           )}
                         </button>

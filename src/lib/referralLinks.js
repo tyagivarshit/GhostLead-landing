@@ -2,21 +2,53 @@ const ATTRIBUTION_PARAMS = ['ref', 'promo'];
 const VALID_REFERRAL_CODE_REGEX = /^[A-Z0-9_-]{3,64}$/;
 
 /**
+ * Generates a branded GhostLead promo/referral code (`GHOSTLEAD` + zero-padded random digits)
+ * using `crypto.getRandomValues` with a `Math.random` fallback.
+ *
+ * @param {number} [digitsCount=4]
+ * @returns {string}
+ */
+export function generateGhostleadCode(digitsCount = 4) {
+  const count = Number.isInteger(digitsCount) && digitsCount > 0 && digitsCount <= 8 ? digitsCount : 4;
+  let digits = '';
+
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint8Array(count * 2);
+    while (digits.length < count) {
+      crypto.getRandomValues(buf);
+      for (let i = 0; i < buf.length && digits.length < count; i += 1) {
+        // Rejection sampling (< 250) avoids modulo bias for base-10 digits
+        if (buf[i] < 250) {
+          digits += String(buf[i] % 10);
+        }
+      }
+    }
+  } else {
+    for (let i = 0; i < count; i += 1) {
+      digits += String(Math.floor(Math.random() * 10));
+    }
+  }
+
+  return `GHOSTLEAD${digits.padStart(count, '0')}`;
+}
+
+/**
  * Shared helper that normalizes a code or extracts & normalizes a query parameter
  * (`ref` or `promo`) when a full URL or query string is provided.
  *
  * @param {string} input
  * @param {'ref' | 'promo'} paramName
+ * @param {boolean} [fallbackToOtherParam=false]
  * @returns {string}
  */
-function normalizeAttributionCode(input, paramName) {
+function normalizeAttributionCode(input, paramName, fallbackToOtherParam = false) {
   if (typeof input !== 'string') return '';
   const trimmed = input.trim();
   if (!trimmed) return '';
 
   const hasProtocol = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed);
-  const paramMatcher = new RegExp(`(?:^|[?&])${paramName}=`, 'i');
-  const paramBareMatcher = new RegExp(`(?:^|&)${paramName}=`, 'i');
+  const paramMatcher = /(?:^|[?&])(?:ref|promo)=/i;
+  const paramBareMatcher = /^(?:ref|promo)=/i;
   const looksLikeUrlOrQuery =
     hasProtocol ||
     trimmed.startsWith('?') ||
@@ -37,23 +69,37 @@ function normalizeAttributionCode(input, paramName) {
         parsedUrl = new URL(`https://${trimmed}`);
       }
 
-      let rawVal = parsedUrl.searchParams.get(paramName);
-      if (rawVal === null) {
-        for (const [k, v] of parsedUrl.searchParams.entries()) {
-          if (k.toLowerCase() === paramName) {
-            rawVal = v;
-            break;
+      const paramsToCheck = fallbackToOtherParam
+        ? [paramName, paramName === 'promo' ? 'ref' : 'promo']
+        : [paramName];
+
+      for (const targetParam of paramsToCheck) {
+        let rawVal = parsedUrl.searchParams.get(targetParam);
+        if (rawVal === null) {
+          for (const [k, v] of parsedUrl.searchParams.entries()) {
+            if (k.toLowerCase() === targetParam) {
+              rawVal = v;
+              break;
+            }
           }
+        }
+
+        if (typeof rawVal === 'string' && rawVal.trim().length > 0) {
+          const cleanVal = rawVal.trim();
+          if (cleanVal !== trimmed && (/^[a-z][a-z0-9+.-]*:\/\//i.test(cleanVal) || /[/?&=]/.test(cleanVal))) {
+            return normalizeAttributionCode(cleanVal, targetParam, fallbackToOtherParam);
+          }
+          return cleanVal.toUpperCase().slice(0, 64);
         }
       }
 
-      if (typeof rawVal === 'string' && rawVal.trim().length > 0) {
-        const cleanVal = rawVal.trim();
-        if (cleanVal !== trimmed && (/^[a-z][a-z0-9+.-]*:\/\//i.test(cleanVal) || /[/?&=]/.test(cleanVal))) {
-          return normalizeAttributionCode(cleanVal, paramName);
+      if (fallbackToOtherParam) {
+        const pathMatch = parsedUrl.pathname.match(/\/(?:promo|ref)\/([A-Za-z0-9_-]{3,64})\/?$/i);
+        if (pathMatch && pathMatch[1]) {
+          return pathMatch[1].toUpperCase().slice(0, 64);
         }
-        return cleanVal.toUpperCase().slice(0, 64);
       }
+
       return '';
     } catch {
       return '';
@@ -61,6 +107,17 @@ function normalizeAttributionCode(input, paramName) {
   }
 
   return trimmed.toUpperCase().slice(0, 64);
+}
+
+/**
+ * Strips any `https://...`, domain, path, or `?promo=` / `?ref=` wrapper and returns
+ * only the uppercase clean code (e.g., `GHOSTLEAD4829`).
+ *
+ * @param {string} codeOrUrl
+ * @returns {string}
+ */
+export function extractCleanPromoCode(codeOrUrl) {
+  return normalizeAttributionCode(codeOrUrl, 'promo', true);
 }
 
 /**
@@ -241,9 +298,8 @@ export function generatePrebookingReferralCode(email) {
     h2 = (Math.imul(h2 ^ (ch + i), 0x85ebca6b) >>> 0);
   }
 
-  const part1 = h1.toString(36).toUpperCase().padStart(4, '0').slice(-4);
-  const part2 = h2.toString(36).toUpperCase().padStart(4, '0').slice(-4);
-  return `GL${part1}${part2}`;
+  const combined = ((h1 ^ h2) >>> 0) % 10000;
+  return `GHOSTLEAD${String(combined).padStart(4, '0')}`;
 }
 
 /**

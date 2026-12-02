@@ -3,7 +3,11 @@
  * Handles communication with POST /billing/reserve-ltd behind a feature flag.
  */
 
-import { normalizeReferralCode, normalizePromoCode } from './referralLinks.js';
+import {
+  normalizeReferralCode,
+  normalizePromoCode,
+  extractCleanPromoCode,
+} from './referralLinks.js';
 
 export const CONFIRMATION_MESSAGE =
   "Check your inbox: we're sending a confirmation email to this address";
@@ -133,8 +137,8 @@ export async function postBillingReserveLtd({
 }) {
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const normalizedTier = normalizeTier(tier);
-  const normalizedRef = normalizeReferralCode(referralCode);
-  const normalizedPromo = normalizePromoCode(promoCode);
+  const normalizedRef = normalizeReferralCode(referralCode) || extractCleanPromoCode(referralCode);
+  const normalizedPromo = normalizePromoCode(promoCode) || extractCleanPromoCode(promoCode);
 
   if (!validateEmailFormat(normalizedEmail)) {
     return {
@@ -329,8 +333,8 @@ export async function submitReservation({
 }) {
   const enabled = typeof isEnabled === 'boolean' ? isEnabled : isLtdReserveEnabled();
   const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  const normalizedRef = normalizeReferralCode(referralCode) || null;
-  const normalizedPromo = normalizePromoCode(promoCode) || null;
+  const normalizedRef = normalizeReferralCode(referralCode) || extractCleanPromoCode(referralCode) || null;
+  const normalizedPromo = normalizePromoCode(promoCode) || extractCleanPromoCode(promoCode) || null;
 
   // Both flag true and flag false require valid email format
   if (!validateEmailFormat(normalizedEmail)) {
