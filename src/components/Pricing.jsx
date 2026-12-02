@@ -92,7 +92,7 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal, isLtdEnable
                       <span>{soloRemaining} left in Wave {soloWave}</span>
                     </>
                   ) : (
-                    <span>Wave 1 Active</span>
+                    <span>Wave {soloWave} Active</span>
                   )
                 ) : (
                   <>
@@ -224,7 +224,7 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal, isLtdEnable
                       <span>{proRemaining} left in Wave {proWave}</span>
                     </>
                   ) : (
-                    <span>Wave 1 Active</span>
+                    <span>Wave {proWave} Active</span>
                   )
                 ) : (
                   <>
@@ -361,7 +361,7 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal, isLtdEnable
                       <span>{agencyRemaining} left in Wave {agencyWave}</span>
                     </>
                   ) : (
-                    <span>Wave 1 Active</span>
+                    <span>Wave {agencyWave} Active</span>
                   )
                 ) : (
                   <>

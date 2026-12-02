@@ -794,7 +794,7 @@ describe('Source-guard compliance on changed files', () => {
 });
 
 describe('Wave metrics and per-tier LTD model verification', () => {
-  it('calculateWaveMetrics returns accurate progression for Wave 1, 2, 3, and closed', () => {
+  it('calculateWaveMetrics returns accurate progression for Wave 1, 2, and Unlimited Wave 3', () => {
     // Wave 1: count 0..29 (30 slots total)
     const w1Start = calculateWaveMetrics(0);
     assert.equal(w1Start.waveName, 'Wave 1');
@@ -808,97 +808,125 @@ describe('Wave metrics and per-tier LTD model verification', () => {
     assert.equal(w1End.maxSlots, 30);
     assert.equal(w1End.isClosed, false);
 
-    // Wave 2: count 30..79 (50 slots total)
+    // Wave 2: count 30..99 (70 slots total)
     const w2Start = calculateWaveMetrics(30);
     assert.equal(w2Start.waveName, 'Wave 2');
     assert.equal(w2Start.currentSlots, 0);
-    assert.equal(w2Start.maxSlots, 50);
+    assert.equal(w2Start.maxSlots, 70);
     assert.equal(w2Start.isClosed, false);
 
-    const w2End = calculateWaveMetrics(79);
+    const w2End = calculateWaveMetrics(99);
     assert.equal(w2End.waveName, 'Wave 2');
-    assert.equal(w2End.currentSlots, 49);
-    assert.equal(w2End.maxSlots, 50);
+    assert.equal(w2End.currentSlots, 69);
+    assert.equal(w2End.maxSlots, 70);
     assert.equal(w2End.isClosed, false);
 
-    // Wave 3: count 80..149 (70 slots total)
-    const w3Start = calculateWaveMetrics(80);
+    // Wave 3: count >= 100 (Unlimited Slots — Limited-Time Window)
+    const w3Start = calculateWaveMetrics(100);
     assert.equal(w3Start.waveName, 'Wave 3');
     assert.equal(w3Start.currentSlots, 0);
-    assert.equal(w3Start.maxSlots, 70);
+    assert.equal(w3Start.maxSlots, null);
+    assert.equal(w3Start.isUnlimited, true);
     assert.equal(w3Start.isClosed, false);
 
-    const w3End = calculateWaveMetrics(149);
-    assert.equal(w3End.waveName, 'Wave 3');
-    assert.equal(w3End.currentSlots, 69);
-    assert.equal(w3End.maxSlots, 70);
-    assert.equal(w3End.isClosed, false);
-
-    // Closed: count >= 150 (Total capped: 150)
-    const closed = calculateWaveMetrics(150);
-    assert.equal(closed.waveName, 'Wave 3');
-    assert.equal(closed.currentSlots, 70);
-    assert.equal(closed.maxSlots, 70);
-    assert.equal(closed.isClosed, true);
-    assert.equal(typeof closed.soldOutMessage, 'string');
+    const w3Later = calculateWaveMetrics(150);
+    assert.equal(w3Later.waveName, 'Wave 3');
+    assert.equal(w3Later.currentSlots, 50);
+    assert.equal(w3Later.maxSlots, null);
+    assert.equal(w3Later.isUnlimited, true);
+    assert.equal(w3Later.isClosed, false);
   });
 
-  it('getPricingPlans reflects active Solo in Wave 3 and accurate escalations', () => {
+  it('getPricingPlans reflects active Solo in Wave 3, accurate escalations, and no duplicate 1 User Seat on Pro', () => {
     // Wave 1
     const plansW1 = getPricingPlans(10);
     assert.equal(plansW1.activeWaveTag, '[Wave 1 Active]');
     assert.equal(plansW1.Starter.price, 79);
+    assert.equal(plansW1.Starter.features.includes('1 User Seat'), true);
     assert.equal(plansW1.Pro.price, 139);
+    assert.equal(plansW1.Pro.features.includes('1 User Seat'), false);
     assert.equal(plansW1.Agency.price, 269);
 
     // Wave 2
     const plansW2 = getPricingPlans(50);
     assert.equal(plansW2.activeWaveTag, '[Wave 2 Active]');
     assert.equal(plansW2.Starter.price, 99);
-    assert.equal(plansW2.Starter.nextJumpNotice.includes('Decommissioned'), false);
+    assert.equal(plansW2.Starter.nextJumpNotice, 'Wave 3: Limited-Time Window ($99)');
     assert.equal(plansW2.Pro.price, 179);
+    assert.equal(plansW2.Pro.features.includes('1 User Seat'), false);
     assert.equal(plansW2.Agency.price, 369);
 
-    // Wave 3: Solo is NOT decommissioned (10 slots in Wave 3)
+    // Wave 3: Unlimited Slots (Limited-Time Window)
     const plansW3 = getPricingPlans(100);
     assert.equal(plansW3.activeWaveTag, '[Wave 3 Active]');
+    assert.equal(plansW3.isClosed, false);
     assert.equal(plansW3.Starter.price, 99);
     assert.equal(Boolean(plansW3.Starter.disabled), false);
     assert.equal(plansW3.Starter.subtitle.includes('Decommissioned'), false);
     assert.equal(plansW3.Starter.ctaText.includes('Decommissioned'), false);
     assert.equal(plansW3.Starter.ctaText, 'Claim Solo Slot ($99)');
-    assert.equal(plansW3.Starter.nextJumpNotice, 'Solo closes after 150 capped slots');
+    assert.equal(plansW3.Starter.nextJumpNotice, 'Shifts to $39/mo after launch window');
     assert.equal(plansW3.Pro.price, 269);
+    assert.equal(plansW3.Pro.features.includes('1 User Seat'), false);
     assert.equal(plansW3.Agency.price, 399);
 
-    // Closed / SaaS
-    const plansSaaS = getPricingPlans(150);
+    // Closed / SaaS (when launch window closes)
+    const plansSaaS = getPricingPlans(150, true);
     assert.equal(plansSaaS.activeWaveTag, '[SaaS Active]');
     assert.equal(plansSaaS.isClosed, true);
     assert.equal(plansSaaS.Starter.price, 39);
     assert.equal(plansSaaS.Starter.priceSuffix, '/ month');
   });
 
-  it('per-tier breakdown constants match the 150 capped slot model', () => {
+  it('per-tier breakdown constants match the 30 / 70 / Unlimited Wave 3 model', () => {
     const wave1Breakdown = { solo: 15, pro: 10, agency: 5 };
-    const wave2Breakdown = { solo: 10, pro: 25, agency: 15 };
-    const wave3Breakdown = { solo: 10, pro: 40, agency: 20 };
+    const wave2Breakdown = { solo: 15, pro: 35, agency: 20 };
 
     const wave1Total = wave1Breakdown.solo + wave1Breakdown.pro + wave1Breakdown.agency;
     const wave2Total = wave2Breakdown.solo + wave2Breakdown.pro + wave2Breakdown.agency;
-    const wave3Total = wave3Breakdown.solo + wave3Breakdown.pro + wave3Breakdown.agency;
 
     assert.equal(wave1Total, 30, 'Wave 1 must have 30 total slots');
-    assert.equal(wave2Total, 50, 'Wave 2 must have 50 total slots');
-    assert.equal(wave3Total, 70, 'Wave 3 must have 70 total slots');
+    assert.equal(wave2Total, 70, 'Wave 2 must have 70 total slots');
 
-    const soloMax = wave1Breakdown.solo + wave2Breakdown.solo + wave3Breakdown.solo;
-    const proMax = wave1Breakdown.pro + wave2Breakdown.pro + wave3Breakdown.pro;
-    const agencyMax = wave1Breakdown.agency + wave2Breakdown.agency + wave3Breakdown.agency;
+    const soloCapped = wave1Breakdown.solo + wave2Breakdown.solo;
+    const proCapped = wave1Breakdown.pro + wave2Breakdown.pro;
+    const agencyCapped = wave1Breakdown.agency + wave2Breakdown.agency;
 
-    assert.equal(soloMax, 35, 'Solo tier has 35 max capped slots');
-    assert.equal(proMax, 75, 'Pro tier has 75 max capped slots');
-    assert.equal(agencyMax, 40, 'Agency tier has 40 max capped slots');
-    assert.equal(soloMax + proMax + agencyMax, 150, 'Total capped slots must equal 150');
+    assert.equal(soloCapped, 30, 'Solo tier has 30 capped slots across Waves 1 & 2');
+    assert.equal(proCapped, 45, 'Pro tier has 45 capped slots across Waves 1 & 2');
+    assert.equal(agencyCapped, 25, 'Agency tier has 25 capped slots across Waves 1 & 2');
+    assert.equal(soloCapped + proCapped + agencyCapped, 100, 'Combined Wave 1 & 2 capped slots must equal 100');
+
+    const wave3Metrics = calculateWaveMetrics(100);
+    assert.equal(wave3Metrics.maxSlots, null, 'Wave 3 has no slot cap');
+    assert.equal(wave3Metrics.isUnlimited, true, 'Wave 3 must be marked unlimited');
+  });
+
+  it('UI wave tracker & announcement components match 30 / 70 / Unlimited Wave 3 copy without 150 cap or / null', () => {
+    const __filename = fileURLToPath(import.meta.url);
+    const __dirname = path.dirname(__filename);
+    const repoRoot = path.resolve(__dirname, '..');
+
+    const wavesSectionSrc = fs.readFileSync(path.join(repoRoot, 'src', 'components', 'WavesSection.jsx'), 'utf8');
+    const topBarSrc = fs.readFileSync(path.join(repoRoot, 'src', 'components', 'TopAnnouncementBar.jsx'), 'utf8');
+    const pricingPageSrc = fs.readFileSync(path.join(repoRoot, 'src', 'components', 'PricingPage.jsx'), 'utf8');
+    const waveBadgeSrc = fs.readFileSync(path.join(repoRoot, 'src', 'components', 'WaveBadge.tsx'), 'utf8');
+
+    // WavesSection checks
+    assert.equal(wavesSectionSrc.includes('70 Total Slots (Solo 15 • Pro 35 • Agency 20)'), true);
+    assert.equal(wavesSectionSrc.includes('Unlimited Slots (Limited-Time Window)'), true);
+    assert.equal(wavesSectionSrc.includes('150 slots'), false);
+    assert.equal(wavesSectionSrc.includes('ALL 150 SLOTS CLAIMED'), false);
+    assert.equal(wavesSectionSrc.includes('50 Total Slots'), false);
+    assert.equal(wavesSectionSrc.includes('70 Total Slots (Solo 10'), false);
+
+    // TopAnnouncementBar handles maxSlots === null / isUnlimited cleanly
+    assert.equal(topBarSrc.includes('Unlimited Slots (Limited-Time Window)'), true);
+    assert.equal(topBarSrc.includes('isUnlimited'), true);
+    assert.equal(topBarSrc.includes('150 slots'), false);
+
+    // PricingPage & WaveBadge do not contain stale 150 cap strings
+    assert.equal(pricingPageSrc.includes('150'), false);
+    assert.equal(waveBadgeSrc.includes('150'), false);
   });
 });

@@ -7,16 +7,16 @@
  *     Solo: $79 (One-time)    | 6,000 Credits (5,000 + 1,000 Wave 1 bonus)   | Next jump: "+$20 in Wave 2 ($99)"
  *     Pro: $139 (One-time)    | 16,000 Credits (15,000 + 1,000 Wave 1 bonus) | Next jump: "+$40 in Wave 2 ($179)"
  *     Agency: $269 (One-time) | 45,000 Credits (40,000 + 5,000 Wave 1 bonus) | Next jump: "+$100 in Wave 2 ($369)"
- * - Wave 2 (30 <= totalCount < 80): 50 Total Slots (Solo 10 • Pro 25 • Agency 15)
- *     Solo: $99 (One-time)    | 4,000 Credits  | Next jump: "Last 10 Solo slots in Wave 3 ($99)"
+ * - Wave 2 (30 <= totalCount < 100): 70 Total Slots (Solo 15 • Pro 35 • Agency 20)
+ *     Solo: $99 (One-time)    | 4,000 Credits  | Next jump: "Wave 3: Limited-Time Window ($99)"
  *     Pro: $179 (One-time)    | 12,500 Credits | Next jump: "+$90 in Wave 3 ($269)"
  *     Agency: $369 (One-time) | 30,000 Credits | Next jump: "+$30 in Wave 3 ($399)"
- * - Wave 3 (80 <= totalCount < 150): 70 Total Slots (Solo 10 • Pro 40 • Agency 20)
- *     Solo: $99 (One-time)    | 4,000 Credits  | Next jump: "Solo closes after 150 capped slots"
+ * - Wave 3 (totalCount >= 100): Unlimited Slots (Limited-Time Window)
+ *     Solo: $99 (One-time)    | 4,000 Credits  | Next jump: "Shifts to $39/mo after launch window"
  *     Pro: $269 (One-time)    | 11,000 Credits | Next jump: "Shifts to $79/mo on launch"
  *     Agency: $399 (One-time) | 27,000 Credits | Next jump: "Shifts to $159/mo on launch"
- * - Total Capped: 150 slots (Solo 35 max, Pro 75 max, Agency 40 max; after 150 capped slots, Solo closes while Pro/Agency can continue in Wave 3 overflow when open).
- * - Closed / SaaS (totalCount >= 150):
+ * - Wave 1 & Wave 2 Combined Cap: 100 slots (Solo 30, Pro 45, Agency 25), followed by Wave 3 unlimited slots for a limited launch window before LTD closes.
+ * - Closed / SaaS (when LTD launch window closes):
  *     Solo: $39 / month
  *     Pro: $79 / month
  *     Agency: $159 / month
@@ -68,14 +68,15 @@ export const MODAL_TIERS = [
 /**
  * Returns dynamic pricing configuration and token stack features based on the total waitlist count.
  * @param {number} totalCount
+ * @param {boolean} isClosed
  */
-export function getPricingPlans(totalCount = 0) {
+export function getPricingPlans(totalCount = 0, isClosed = false) {
   const count = typeof totalCount === 'number' && !Number.isNaN(totalCount)
     ? Math.max(0, totalCount)
     : 0;
 
   // Wave 1: totalCount < 30
-  if (count < 30) {
+  if (!isClosed && count < 30) {
     return {
       activeWaveTag: '[Wave 1 Active]',
       isClosed: false,
@@ -130,7 +131,6 @@ export function getPricingPlans(totalCount = 0) {
           'Background CSV Processing Queue (runs even if browser is closed)',
           'Company Email Pattern Detector ({first}.{last} heuristic)',
           'Live MX Host Telemetry (Google Workspace vs Microsoft 365)',
-          '1 User Seat',
         ],
       },
       Agency: {
@@ -160,8 +160,8 @@ export function getPricingPlans(totalCount = 0) {
     };
   }
 
-  // Wave 2: 30 <= totalCount < 80
-  if (count >= 30 && count < 80) {
+  // Wave 2: 30 <= totalCount < 100
+  if (!isClosed && count >= 30 && count < 100) {
     return {
       activeWaveTag: '[Wave 2 Active]',
       isClosed: false,
@@ -179,7 +179,7 @@ export function getPricingPlans(totalCount = 0) {
         formattedAnchorPrice: '$199',
         priceSuffix: '/ lifetime',
         subtitle: 'One-time payment • Never pay monthly',
-        nextJumpNotice: 'Last 10 Solo slots in Wave 3 ($99)',
+        nextJumpNotice: 'Wave 3: Limited-Time Window ($99)',
         ctaText: `Claim Solo Slot ($${WAVE_SCHEDULE.wave2.solo.price})`,
         creditsText: '4,000 Lifetime Verified Deliverable Prospects',
         features: [
@@ -216,7 +216,6 @@ export function getPricingPlans(totalCount = 0) {
           'Background CSV Processing Queue (runs even if browser is closed)',
           'Company Email Pattern Detector ({first}.{last} heuristic)',
           'Live MX Host Telemetry (Google Workspace vs Microsoft 365)',
-          '1 User Seat',
         ],
       },
       Agency: {
@@ -246,8 +245,8 @@ export function getPricingPlans(totalCount = 0) {
     };
   }
 
-  // Wave 3: 80 <= totalCount < 150
-  if (count >= 80 && count < 150) {
+  // Wave 3: totalCount >= 100 (Unlimited Slots — Limited-Time Window)
+  if (!isClosed && count >= 100) {
     return {
       activeWaveTag: '[Wave 3 Active]',
       isClosed: false,
@@ -265,7 +264,7 @@ export function getPricingPlans(totalCount = 0) {
         formattedAnchorPrice: '$199',
         priceSuffix: '/ lifetime',
         subtitle: 'One-time payment • Never pay monthly',
-        nextJumpNotice: 'Solo closes after 150 capped slots',
+        nextJumpNotice: 'Shifts to $39/mo after launch window',
         ctaText: `Claim Solo Slot ($${WAVE_SCHEDULE.wave3.solo.price})`,
         creditsText: '4,000 Lifetime Verified Deliverable Prospects',
         features: [
@@ -302,7 +301,6 @@ export function getPricingPlans(totalCount = 0) {
           'Background CSV Processing Queue (runs even if browser is closed)',
           'Company Email Pattern Detector ({first}.{last} heuristic)',
           'Live MX Host Telemetry (Google Workspace vs Microsoft 365)',
-          '1 User Seat',
         ],
       },
       Agency: {

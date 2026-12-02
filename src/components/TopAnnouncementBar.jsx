@@ -5,13 +5,13 @@ import { ArrowRight, AlertCircle } from 'lucide-react';
  * 
  * Wave Breakdown:
  * - Wave 1: 30 Total Slots (Solo 15 • Pro 10 • Agency 5)
- * - Wave 2: 50 Total Slots (Solo 10 • Pro 25 • Agency 15)
- * - Wave 3: 70 Total Slots (Solo 10 • Pro 40 • Agency 20)
- * - Total Capped: 150 slots (Solo 35 max, Pro 75 max, Agency 40 max; after 150 capped slots, Solo closes while Pro/Agency can continue in Wave 3 overflow when open).
+ * - Wave 2: 70 Total Slots (Solo 15 • Pro 35 • Agency 20)
+ * - Wave 3: Unlimited Slots (Limited-Time Window)
+ * - Wave 1 & Wave 2 Combined Cap: 100 slots (Solo 30, Pro 45, Agency 25), followed by Wave 3 unlimited slots for a limited launch window before LTD closes.
  * 
  * - When !isClosed:
- *   - Displays active wave badge: "[Wave X] currentSlots/maxSlots claimed"
- *   - Displays dynamic progress bar: (currentSlots / maxSlots) * 100%
+ *   - Displays active wave badge: "[Wave X] currentSlots/maxSlots claimed" (or "[Wave X] Unlimited Slots (Limited-Time Window)" when maxSlots === null / isUnlimited)
+ *   - Displays dynamic progress bar when capped: (currentSlots / maxSlots) * 100%
  *   - Displays discount promise with "Reserve Spot" CTA
  * - When isClosed:
  *   - Hides progress bar and slot numbers
@@ -22,7 +22,8 @@ import { ArrowRight, AlertCircle } from 'lucide-react';
  *   waveMetrics: {
  *     waveName: string,
  *     currentSlots: number,
- *     maxSlots: number,
+ *     maxSlots: number | null,
+ *     isUnlimited?: boolean,
  *     discountLabel: string,
  *     isClosed: boolean,
  *     soldOutMessage?: string
@@ -128,9 +129,10 @@ export function TopAnnouncementBar({ waveMetrics, onOpenModal, isLtdEnabled = fa
     );
   }
 
-  const { waveName, currentSlots, maxSlots, discountLabel, isClosed } = waveMetrics;
+  const { waveName, currentSlots, maxSlots, isUnlimited: waveIsUnlimited, discountLabel, isClosed } = waveMetrics;
+  const isUnlimited = Boolean(waveIsUnlimited) || maxSlots === null;
 
-  const rawPercent = maxSlots > 0 ? (currentSlots / maxSlots) * 100 : 0;
+  const rawPercent = !isUnlimited && maxSlots > 0 ? (currentSlots / maxSlots) * 100 : 0;
   const progressPercent = Math.min(100, Math.max(0, rawPercent));
   const roundedPercent = Math.round(progressPercent);
 
@@ -172,23 +174,27 @@ export function TopAnnouncementBar({ waveMetrics, onOpenModal, isLtdEnabled = fa
 
             {/* Active wave badge */}
             <span className="font-semibold text-[#424245] bg-black/[0.04] px-2.5 py-0.5 rounded-full border border-black/[0.06] inline-flex items-center gap-1 text-[11px] sm:text-xs flex-shrink-0">
-              [{waveName}] {currentSlots}/{maxSlots} claimed
+              {isUnlimited
+                ? `[${waveName}] Unlimited Slots (Limited-Time Window)`
+                : `[${waveName}] ${currentSlots}/${maxSlots} claimed`}
             </span>
 
             {/* Dynamic progress bar */}
-            <div 
-              className="w-16 sm:w-24 h-1.5 bg-black/[0.06] rounded-full overflow-hidden inline-flex items-center flex-shrink-0"
-              role="progressbar"
-              aria-valuenow={roundedPercent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              title={`${roundedPercent}% claimed`}
-            >
+            {!isUnlimited && maxSlots > 0 && (
               <div 
-                className="h-full bg-[#1d1d1f] rounded-full transition-all duration-500 ease-out" 
-                style={{ width: `${progressPercent}%` }} 
-              />
-            </div>
+                className="w-16 sm:w-24 h-1.5 bg-black/[0.06] rounded-full overflow-hidden inline-flex items-center flex-shrink-0"
+                role="progressbar"
+                aria-valuenow={roundedPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                title={`${roundedPercent}% claimed`}
+              >
+                <div 
+                  className="h-full bg-[#1d1d1f] rounded-full transition-all duration-500 ease-out" 
+                  style={{ width: `${progressPercent}%` }} 
+                />
+              </div>
+            )}
 
             {/* Discount promise */}
             <span className="text-[#424245] font-normal text-xs">

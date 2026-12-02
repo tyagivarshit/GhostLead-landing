@@ -34,8 +34,8 @@ export default function WaveBadge({
   const mobileText = isLtdEnabled
     ? isAllCappedReserved
       ? isOverflowOpen
-        ? 'Wave 3 Overflow • Pro & Agency'
-        : 'All 150 Slots Claimed'
+        ? 'Wave 3 • Limited-Time Window'
+        : 'LTD Offer Closed'
       : hasNumbers
       ? `Early Access • ${stats.totalReserved}/${stats.totalCap} Claimed`
       : 'Early Access • From $79'
@@ -44,8 +44,8 @@ export default function WaveBadge({
   const middleText = isLtdEnabled
     ? isAllCappedReserved
       ? isOverflowOpen
-        ? 'Wave 3 Overflow Open • Pro & Agency'
-        : 'All 150 LTD Slots Claimed'
+        ? 'Wave 3 Open • Limited-Time Window'
+        : 'LTD Launch Window Closed'
       : hasNumbers
       ? `${stats.totalReserved}/${stats.totalCap} Claimed • From $79`
       : 'Lifetime Access • From $79'

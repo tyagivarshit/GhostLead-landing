@@ -16,7 +16,8 @@ import { WavesSection } from './WavesSection';
  *   waveMetrics: {
  *     waveName: string,
  *     currentSlots: number,
- *     maxSlots: number,
+ *     maxSlots: number | null,
+ *     isUnlimited?: boolean,
  *     discountLabel: string,
  *     isClosed: boolean,
  *     soldOutMessage?: string
@@ -36,30 +37,33 @@ export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan, isLtdEn
 
   const isAllCappedReserved = hasValidNumbers && stats.totalReserved >= stats.totalCap;
   const isOverflowOpen = Boolean(stats?.overflow?.open);
+  const isWaveUnlimited = Boolean(waveMetrics?.isUnlimited || waveMetrics?.maxSlots === null);
 
   const pillLeftText = isLtdEnabled
     ? isAllCappedReserved
       ? isOverflowOpen
-        ? "All Capped Slots Reserved — Overflow Open for Pro & Agency"
-        : "All LTD Slots Claimed — Sold Out"
+        ? "Wave 1 & 2 Capped Slots Reserved — Wave 3 Open"
+        : "LTD Launch Window Closed — Sold Out"
       : hasValidNumbers
       ? `${stats.totalReserved} of ${stats.totalCap} Reserved • Strict Wave Release`
       : "Strict Scarcity Wave Release • Early Founder Access"
     : waveMetrics.isClosed
-    ? "All 150 LTD Slots Claimed — Public Waitlist Active"
+    ? "LTD Launch Window Closed — Public Waitlist Active"
     : `Strict Scarcity Wave Release • ${waveMetrics.waveName} Active`;
 
   const pillRightText = isLtdEnabled
     ? isAllCappedReserved
       ? isOverflowOpen
-        ? "Overflow Active"
+        ? "Unlimited Slots (Limited-Time Window)"
         : "Shifting to SaaS"
       : hasValidNumbers
-      ? `${stats.totalCap} Account Lifetime Cap`
+      ? `${stats.totalCap} Capped Wave 1 & 2 Slots`
       : "Lifetime Access"
     : waveMetrics.isClosed
     ? "Shifting to SaaS"
-    : "Strict 150 Account Lifetime Cap";
+    : isWaveUnlimited
+    ? "Unlimited Slots (Limited-Time Window)"
+    : "100 Capped Wave 1 & 2 Slots";
 
   return (
     <div className="w-full max-w-full text-[#1d1d1f]">
@@ -139,13 +143,13 @@ export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan, isLtdEn
               <div>
                 <div className="text-sm font-semibold">
                   {isLtdEnabled && isOverflowOpen
-                    ? "All 150 Capped Slots Reserved — Wave 3 Overflow Open"
-                    : "All 150 Lifetime Slots Claimed"}
+                    ? "Wave 1 & 2 Capped Slots Reserved — Wave 3 Open"
+                    : "LTD Launch Window Closed"}
                 </div>
                 <div className="text-xs text-amber-800 mt-0.5">
                   {isLtdEnabled && isOverflowOpen
-                    ? "Solo is closed (35 max). Pro and Agency slots are currently open in Wave 3 overflow."
-                    : (waveMetrics?.soldOutMessage || "All Lifetime Access (LTD) slots have been claimed! Join standard launch waitlist.")}
+                    ? "Wave 3 is open with unlimited slots for a limited launch window before LTD closes."
+                    : (waveMetrics?.soldOutMessage || "All Lifetime Access (LTD) offers have closed! Join standard launch waitlist.")}
                 </div>
               </div>
             </div>
@@ -166,7 +170,7 @@ export function PricingPage({ totalCount = 0, waveMetrics, onSelectPlan, isLtdEn
               Real-Time Wave Tracker
             </span>
           </div>
-          <WavesSection totalCount={totalCount} isLtdEnabled={isLtdEnabled} stats={stats} />
+          <WavesSection totalCount={totalCount} isLtdEnabled={isLtdEnabled} stats={stats} waveMetrics={waveMetrics} />
         </div>
 
         {/* 3 Wide Dynamic LTD Pricing Cards */}

@@ -1,17 +1,18 @@
 import { Lock } from 'lucide-react';
 import { WAVE_SCHEDULE } from '../lib/pricingPlans';
+import { calculateWaveMetrics } from '../lib/waveMetrics';
 
 /**
  * 3 Wave Cards section dynamic and reactive to waitlist count and per-tier LTD model.
  * 
  * Wave 1: 30 Total Slots (Solo 15 • Pro 10 • Agency 5)
- * Wave 2: 50 Total Slots (Solo 10 • Pro 25 • Agency 15) (activates when totalCount >= 30)
- * Wave 3: 70 Total Slots (Solo 10 • Pro 40 • Agency 20) (activates when totalCount >= 80)
- * Total Capped: 150 slots (Solo 35 max, Pro 75 max, Agency 40 max; after 150 capped slots, Solo closes while Pro/Agency can continue in Wave 3 overflow when open).
+ * Wave 2: 70 Total Slots (Solo 15 • Pro 35 • Agency 20) (activates when totalCount >= 30)
+ * Wave 3: Unlimited Slots (Limited-Time Window) (activates when totalCount >= 100)
+ * Wave 1 & Wave 2 Combined Cap: 100 slots (Solo 30, Pro 45, Agency 25), followed by Wave 3 unlimited slots for a limited launch window before LTD closes.
  * 
- * @param {{ totalCount?: number, isLtdEnabled?: boolean, stats?: any }} props
+ * @param {{ totalCount?: number, isLtdEnabled?: boolean, stats?: any, waveMetrics?: any }} props
  */
-export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = null }) {
+export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = null, waveMetrics = null }) {
   const hasValidStatsNumbers =
     isLtdEnabled &&
     stats &&
@@ -27,30 +28,26 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
 
   // When LTD is enabled but numbers are not available (failure/staleness), hide live count numbers
   const showLiveCounts = !isLtdEnabled || hasValidStatsNumbers;
-  const isOverflowOpen = Boolean(stats?.overflow?.open);
+  const activeWaveMetrics = waveMetrics ?? calculateWaveMetrics(count);
+  const isWave3Unlimited = Boolean(activeWaveMetrics.isUnlimited || activeWaveMetrics.maxSlots === null);
 
   // WAVE 1 (30 slots total: Solo 15 • Pro 10 • Agency 5)
   const isWave1Active = count < 30;
 
-  // WAVE 2 (50 slots total: Solo 10 • Pro 25 • Agency 15, activates when count >= 30)
+  // WAVE 2 (70 slots total: Solo 15 • Pro 35 • Agency 20, activates when count >= 30)
   const isWave2Upcoming = count < 30;
-  const isWave2Active = count >= 30 && count < 80;
-  const isWave2SoldOut = count >= 80;
+  const isWave2Active = count >= 30 && count < 100;
+  const isWave2SoldOut = count >= 100;
   const wave2Percent = isWave2SoldOut 
     ? 100 
     : isWave2Active 
-      ? Math.round(((count - 30) / 50) * 100) 
+      ? Math.round(((count - 30) / 70) * 100) 
       : 0;
 
-  // WAVE 3 (70 slots total: Solo 10 • Pro 40 • Agency 20, activates when count >= 80)
-  const isWave3Locked = count < 80;
-  const isWave3Active = count >= 80 && (count < 150 || (isLtdEnabled && isOverflowOpen));
-  const isWave3SoldOut = count >= 150 && !(isLtdEnabled && isOverflowOpen);
-  const wave3Percent = isWave3SoldOut 
-    ? 100 
-    : isWave3Active 
-      ? Math.min(100, Math.round(((count - 80) / 70) * 100)) 
-      : 0;
+  // WAVE 3 (Unlimited Slots — Limited-Time Window, activates when count >= 100)
+  const isWave3Locked = count < 100 && !isWave3Unlimited;
+  const isWave3Active = (count >= 100 || isWave3Unlimited) && !activeWaveMetrics.isClosed;
+  const isWave3SoldOut = Boolean(activeWaveMetrics.isClosed);
 
   return (
     <div className="space-y-3" data-testid="waves-section">
@@ -114,7 +111,7 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
         </div>
 
         {/* ========================================================= */}
-        {/* WAVE 2 (50 slots total: Solo 10 • Pro 25 • Agency 15)     */}
+        {/* WAVE 2 (70 slots total: Solo 15 • Pro 35 • Agency 20)     */}
         {/* ========================================================= */}
         <div 
           data-testid="wave-card-2"
@@ -157,7 +154,7 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
               {isWave2Active 
                 ? 'WAVE 2: ACTIVE NOW' 
                 : isWave2SoldOut 
-                  ? showLiveCounts ? 'SOLD OUT (50/50)' : 'SOLD OUT'
+                  ? showLiveCounts ? 'SOLD OUT (70/70)' : 'SOLD OUT'
                   : 'Unlocks after Wave 1'}
             </span>
           </div>
@@ -166,7 +163,7 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
             Wave 2: Standard LTD
           </div>
           <div className="text-xs text-[#86868b] mt-0.5">
-            50 Total Slots (Solo 10 • Pro 25 • Agency 15) • Solo ${WAVE_SCHEDULE.wave2.solo.price} / Pro ${WAVE_SCHEDULE.wave2.pro.price} / Agency ${WAVE_SCHEDULE.wave2.agency.price}
+            70 Total Slots (Solo 15 • Pro 35 • Agency 20) • Solo ${WAVE_SCHEDULE.wave2.solo.price} / Pro ${WAVE_SCHEDULE.wave2.pro.price} / Agency ${WAVE_SCHEDULE.wave2.agency.price}
           </div>
 
           <div className="flex items-baseline mt-2">
@@ -209,7 +206,7 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
         </div>
 
         {/* ========================================================= */}
-        {/* WAVE 3 (70 slots total: Solo 10 • Pro 40 • Agency 20)     */}
+        {/* WAVE 3 (Unlimited Slots — Limited-Time Window)            */}
         {/* ========================================================= */}
         <div 
           data-testid="wave-card-3"
@@ -233,10 +230,10 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
                   </span>
-                  {isLtdEnabled && isOverflowOpen && count >= 150 ? 'OVERFLOW ACTIVE' : 'ACTIVE NOW'}
+                  ACTIVE NOW
                 </>
               ) : isWave3SoldOut ? (
-                'SOLD OUT'
+                'CLOSED'
               ) : (
                 <>
                   <Lock className="w-3 h-3 text-[#86868b]" />
@@ -250,9 +247,9 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
                 : 'bg-black/[0.04] text-[#86868b] border border-black/[0.04] font-medium'
             }`}>
               {isWave3Active 
-                ? (isLtdEnabled && isOverflowOpen && count >= 150 ? 'WAVE 3: OVERFLOW' : 'WAVE 3: FINAL PHASE')
+                ? 'WAVE 3: FINAL PHASE'
                 : isWave3SoldOut 
-                  ? 'ALL 150 SLOTS CLAIMED' 
+                  ? 'LAUNCH WINDOW CLOSED' 
                   : 'Unlocks after Wave 2'}
             </span>
           </div>
@@ -261,7 +258,7 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
             Wave 3: Final Lockdown
           </div>
           <div className="text-xs text-[#86868b] mt-0.5">
-            70 Total Slots (Solo 10 • Pro 40 • Agency 20) • Solo ${WAVE_SCHEDULE.wave3.solo.price} / Pro ${WAVE_SCHEDULE.wave3.pro.price} / Agency ${WAVE_SCHEDULE.wave3.agency.price}
+            Unlimited Slots (Limited-Time Window) • Solo ${WAVE_SCHEDULE.wave3.solo.price} / Pro ${WAVE_SCHEDULE.wave3.pro.price} / Agency ${WAVE_SCHEDULE.wave3.agency.price}
           </div>
 
           <div className="flex items-baseline mt-2">
@@ -274,40 +271,22 @@ export function WavesSection({ totalCount = 0, isLtdEnabled = false, stats = nul
             Final LTD tier before shifting to $39-$159/mo
           </div>
 
-          {/* Progress Bar */}
-          {showLiveCounts && (
-            <div 
-              className="mt-3 w-full h-1.5 rounded-full overflow-hidden bg-black/[0.04]"
-              role="progressbar"
-              aria-valuenow={wave3Percent}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div 
-                className={`h-full transition-all duration-500 rounded-full ${
-                  isWave3Active ? 'bg-purple-600' : 'bg-slate-300'
-                }`}
-                style={{ width: `${wave3Percent}%` }} 
-              />
-            </div>
-          )}
-
-          <div className={`text-[10px] font-medium text-right mt-1.5 ${
+          <div className={`text-[10px] font-medium text-right mt-3 ${
             isWave3Active ? 'text-purple-700' : 'text-[#86868b]'
           }`}>
             {isWave3Locked
               ? 'Locked'
-              : showLiveCounts
-                ? `${wave3Percent}% Claimed`
-                : (isLtdEnabled && isOverflowOpen && count >= 150 ? 'Overflow Open' : 'Active')}
+              : isWave3SoldOut
+                ? 'Closed'
+                : 'Unlimited Slots (Limited-Time Window)'}
           </div>
         </div>
 
       </div>
 
-      {/* Cap & Overflow Explainer */}
+      {/* Wave Cap & Launch Window Explainer */}
       <div className="text-center text-[11px] text-[#86868b] pt-1">
-        Total Capped: 150 slots (Solo 35 max, Pro 75 max, Agency 40 max; after 150 capped slots, Solo closes while Pro/Agency can continue in Wave 3 overflow when open).
+        Wave 1 &amp; Wave 2 Combined Cap: 100 slots (Solo 30, Pro 45, Agency 25), followed by Wave 3 unlimited slots for a limited launch window before LTD closes.
       </div>
     </div>
   );
