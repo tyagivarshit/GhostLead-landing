@@ -32,7 +32,6 @@ import {
 } from './lib/ltdReservation';
 import { useWaitlistStats, getTierWavePrice } from './lib/waitlistStats';
 import { calculateWaveMetrics } from './lib/waveMetrics';
-import WaveBadge from './components/WaveBadge';
 import { Pricing } from './components/Pricing';
 import { getPricingPlans, MODAL_TIERS } from './lib/pricingPlans';
 import { Navbar, GhostIcon } from './components/Navbar';
@@ -973,21 +972,10 @@ export default function App() {
               transition={{ duration: 0.22, ease: FAST_EASE }}
               className="w-full"
             >
-              {/* ========================================================= */}
-              {/* 2. TOP SCARCITY BAR (COMPACT)                             */}
-              {/* ========================================================= */}
-              <div className="flex justify-center py-2.5 px-4">
-                <WaveBadge 
-                  onOpenModal={openModal} 
-                  isLtdEnabled={ltdReserveEnabled}
-                  stats={waitlistStats}
-                />
-              </div>
-
         {/* ========================================================= */}
         {/* 3. HERO SECTION (TIGHTENED FOLD, HUMAN HIGH-TRUST COPY)   */}
         {/* ========================================================= */}
-        <section className="pt-6 pb-6 sm:pt-8 sm:pb-8 max-w-4xl mx-auto text-center px-4 transform-gpu will-change-transform">
+        <section className="pt-8 pb-6 sm:pt-10 sm:pb-8 max-w-4xl mx-auto text-center px-4 transform-gpu will-change-transform">
         
         {/* H1 Main Title & Human Sub-headline */}
         <motion.h1 
