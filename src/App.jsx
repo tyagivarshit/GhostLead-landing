@@ -56,6 +56,11 @@ import {
   normalizePromoCode,
   isValidPromoCode,
 } from './lib/referralLinks';
+import {
+  classifyEmailDeliverability,
+  extractSingleTopCandidate,
+  normalizeFindEmailResult,
+} from './lib/findEmailResult';
 
 export { Pricing, Navbar, PricingPage, LegalPolicyView, Footer, GhostIcon, AgencyPage, PilotModal };
 
@@ -778,7 +783,7 @@ export default function App() {
       // storage fallback
     }
 
-    setEmailResult(data);
+    setEmailResult(normalizeFindEmailResult(data, trimmedName, cleanDomain));
 
     // Automatic Gate Trigger on 5th Completion: Exactly 800ms after the 5th result appears
     if (newCount >= 5) {
@@ -1336,12 +1341,22 @@ export default function App() {
                     </motion.div>
                   ) : emailResult && emailResult.ok ? (
                     (() => {
-                      const isCatchAll = emailResult.deliverability === 'catch_all';
-                      const isDeliverable = Boolean(emailResult.found && emailResult.email && !isCatchAll);
-                      const isUndeliverable = !isCatchAll && !isDeliverable;
+                      const { isCatchAll: isCatchAllNormalized, isRisky, isCatchAllOrRisky } =
+                        classifyEmailDeliverability(emailResult);
+                      const isCatchAll =
+                        emailResult.deliverability === 'catch_all' || isCatchAllNormalized;
+                      const isDeliverable = Boolean(
+                        emailResult.found && emailResult.email && !isCatchAllOrRisky
+                      );
+                      const isUndeliverable = !isCatchAllOrRisky && !isDeliverable;
 
                       const targetName = emailResult.fullName || findFullName;
                       const targetDomain = emailResult.domain || findDomain;
+                      const topCandidate = isCatchAllOrRisky
+                        ? extractSingleTopCandidate(emailResult, targetName, targetDomain)
+                        : { email: emailResult.email, pattern: emailResult.pattern };
+                      const candidateEmail = topCandidate.email;
+                      const candidatePattern = topCandidate.pattern;
 
                       return (
                         <motion.div 
@@ -1368,10 +1383,10 @@ export default function App() {
                             </div>
 
                             <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
-                              {emailResult.pattern && (
+                              {candidatePattern && (
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 border border-blue-200/60 text-blue-700 shadow-2xs font-mono">
                                   <Sparkles className="w-3.5 h-3.5 text-blue-500 flex-shrink-0" />
-                                  <span>{emailResult.pattern}</span>
+                                  <span>{candidatePattern}</span>
                                 </span>
                               )}
                               {isDeliverable ? (
@@ -1381,10 +1396,10 @@ export default function App() {
                                   <span className="text-emerald-400 font-normal">·</span>
                                   <span className="font-mono text-[11px] font-medium text-emerald-800">deliverable</span>
                                 </span>
-                              ) : isCatchAll ? (
+                              ) : isCatchAllOrRisky ? (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 border border-amber-200/60 text-amber-800 shadow-2xs">
                                   <AlertCircle className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-                                  <span>Catch-All Domain</span>
+                                  <span>Catch-All / Risky</span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 border border-slate-200/70 text-slate-700 shadow-2xs">
@@ -1435,32 +1450,38 @@ export default function App() {
                             </div>
                           )}
 
-                          {/* 2. CATCH-ALL STATE */}
-                          {isCatchAll && (
+                          {/* 2. CATCH-ALL / RISKY STATE */}
+                          {isCatchAllOrRisky && (
                             <div className="space-y-3">
-                              {emailResult.email && (
+                              {candidateEmail && (
                                 <div className="bg-gradient-to-br from-amber-50/70 via-slate-50/60 to-white border border-amber-200/70 rounded-xl p-4 shadow-xs">
-                                  <div className="flex items-center justify-between gap-2 mb-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 uppercase tracking-wider">
                                       <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                                      <span>Candidate Pattern Match</span>
+                                      <span>Top Candidate Email</span>
                                     </div>
-                                    {emailResult.pattern && (
-                                      <span className="font-mono text-[11px] bg-amber-100/80 text-amber-900 px-2.5 py-0.5 rounded-full font-semibold border border-amber-200/60 shadow-2xs">
-                                        Pattern: {emailResult.pattern}
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="inline-flex items-center gap-1 text-[11px] bg-amber-100/90 text-amber-900 px-2.5 py-0.5 rounded-full font-semibold border border-amber-200/70 shadow-2xs">
+                                        <AlertCircle className="w-3 h-3 text-amber-700 flex-shrink-0" />
+                                        <span>{isRisky && !isCatchAll ? 'Risky · Unverified' : 'Catch-All / Risky'}</span>
                                       </span>
-                                    )}
+                                      {candidatePattern && (
+                                        <span className="font-mono text-[11px] bg-white text-amber-900 px-2.5 py-0.5 rounded-full font-semibold border border-amber-200/60 shadow-2xs">
+                                          Pattern: {candidatePattern}
+                                        </span>
+                                      )}
+                                    </div>
                                   </div>
                                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                                     <div className="font-mono text-base sm:text-lg font-bold text-slate-900 break-all select-all">
-                                      {emailResult.email}
+                                      {candidateEmail}
                                     </div>
                                     <button
                                       type="button"
-                                      onClick={() => handleCopyEmail(emailResult.email)}
+                                      onClick={() => handleCopyEmail(candidateEmail)}
                                       className="self-start sm:self-center inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs transition-all active:scale-95 cursor-pointer flex-shrink-0"
                                     >
-                                      {copiedEmail === emailResult.email ? (
+                                      {copiedEmail === candidateEmail ? (
                                         <>
                                           <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
                                           <span className="text-emerald-700">Copied!</span>
@@ -1476,7 +1497,7 @@ export default function App() {
                                 </div>
                               )}
 
-                              {/* Clear Catch-All Notice Card */}
+                              {/* Clear Catch-All / Risky Notice Card */}
                               <div className="p-4 sm:p-5 rounded-xl bg-amber-50/80 border border-amber-200/80 text-amber-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
                                 <div className="flex items-start gap-3 min-w-0">
                                   <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 flex-shrink-0 mt-0.5">
@@ -1484,10 +1505,13 @@ export default function App() {
                                   </div>
                                   <div className="text-xs sm:text-sm leading-relaxed min-w-0">
                                     <div className="font-bold text-amber-900 text-xs uppercase tracking-wider mb-0.5">
-                                      Catch-All Domain Notice
+                                      {isCatchAll ? 'Catch-All Domain Notice' : 'Catch-All / Risky Domain Notice'}
                                     </div>
                                     <p className="text-amber-950 font-medium">
-                                      <strong className="font-mono font-semibold">{targetDomain}</strong> is a catch-all domain, so single-mailbox deliverability cannot be guaranteed.
+                                      <strong className="font-mono font-semibold">{targetDomain}</strong>{' '}
+                                      {isCatchAll
+                                        ? 'is a catch-all domain, so single-mailbox deliverability cannot be guaranteed.'
+                                        : 'is flagged as a risky domain, so single-mailbox deliverability cannot be guaranteed.'}
                                     </p>
                                   </div>
                                 </div>
@@ -1541,9 +1565,9 @@ export default function App() {
                                     <strong className="text-[#1d1d1f] font-semibold">100% SMTP Handshake Verified.</strong>{' '}
                                     Active mailbox verified at source. Export enriched leads directly inside the GhostLead Dashboard &amp; Chrome Extension.
                                   </>
-                                ) : isCatchAll ? (
+                                ) : isCatchAllOrRisky ? (
                                   <>
-                                    <strong className="text-[#1d1d1f] font-semibold">Catch-all domains require deep verification.</strong>{' '}
+                                    <strong className="text-[#1d1d1f] font-semibold">Catch-all &amp; risky domains require deep verification.</strong>{' '}
                                     Use GhostLead&apos;s multi-signal scoring engine to safely verify and export contacts on catch-all servers.
                                   </>
                                 ) : (

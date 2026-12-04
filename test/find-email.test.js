@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  classifyEmailDeliverability,
+  extractSingleTopCandidate,
+  normalizeFindEmailResult,
+} from '../src/lib/findEmailResult.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -87,12 +92,110 @@ describe('Find Email Sandbox - Requirements Verification', () => {
       true,
       'Must show exact catch-all notice text'
     );
+    // Catch-All / Risky badge and candidate display
+    assert.equal(
+      appJsxContent.includes('Catch-All / Risky'),
+      true,
+      'Must display Catch-All / Risky badge'
+    );
+    assert.equal(
+      appJsxContent.includes('{candidateEmail}'),
+      true,
+      'Must display candidateEmail on catch-all/risky domains'
+    );
+    assert.equal(
+      appJsxContent.includes('handleCopyEmail(candidateEmail)'),
+      true,
+      'Must have copy button for candidateEmail on catch-all/risky domains'
+    );
     // CTA to verify/export in GhostLead
     assert.equal(
       appJsxContent.includes('Verify / Export in GhostLead'),
       true,
       'Must include CTA to verify/export in GhostLead'
     );
+  });
+
+  it('Requirement 2 & 3: Catch-all and risky domains surface single top candidate without enumerating multiple patterns', () => {
+    // 1. Catch-all with null email falls back to single top candidate (patrick@stripe.com)
+    const catchAllNoEmail = normalizeFindEmailResult(
+      {
+        ok: true,
+        found: false,
+        email: null,
+        pattern: null,
+        deliverability: 'catch_all',
+        fullName: 'Patrick Collison',
+        domain: 'stripe.com',
+      },
+      'Patrick Collison',
+      'stripe.com'
+    );
+    assert.equal(catchAllNoEmail.email, 'patrick@stripe.com');
+    assert.equal(catchAllNoEmail.pattern, 'first');
+    assert.equal(catchAllNoEmail.deliverability, 'catch_all');
+    assert.equal(classifyEmailDeliverability(catchAllNoEmail).isCatchAllOrRisky, true);
+
+    // 2. Risky domain is classified as catch-all/risky (not deliverable or undeliverable)
+    const riskyResult = normalizeFindEmailResult(
+      {
+        ok: true,
+        found: false,
+        email: 'patrick@stripe.com',
+        pattern: 'first',
+        deliverability: 'risky',
+        fullName: 'Patrick Collison',
+        domain: 'stripe.com',
+      },
+      'Patrick Collison',
+      'stripe.com'
+    );
+    const riskyState = classifyEmailDeliverability(riskyResult);
+    assert.equal(riskyState.isRisky, true);
+    assert.equal(riskyState.isCatchAllOrRisky, true);
+    assert.equal(riskyState.isDeliverable, false);
+    assert.equal(riskyState.isUndeliverable, false);
+    assert.equal(riskyResult.email, 'patrick@stripe.com');
+
+    // 3. Multiple candidates on catch-all/risky are capped to at most one top candidate
+    const multiCandidateCatchAll = normalizeFindEmailResult(
+      {
+        ok: true,
+        found: false,
+        deliverability: 'catch-all',
+        fullName: 'Patrick Collison',
+        domain: 'stripe.com',
+        candidates: [
+          { email: 'patrick@stripe.com', pattern: 'first' },
+          { email: 'patrick.collison@stripe.com', pattern: 'first.last' },
+          { email: 'pcollison@stripe.com', pattern: 'flast' },
+        ],
+      },
+      'Patrick Collison',
+      'stripe.com'
+    );
+    assert.equal(multiCandidateCatchAll.email, 'patrick@stripe.com');
+    assert.equal(multiCandidateCatchAll.pattern, 'first');
+    assert.equal(multiCandidateCatchAll.candidates.length, 1);
+
+    // 4. Single-word name fallback works cleanly on catch-all
+    const singleNameTop = extractSingleTopCandidate(
+      { ok: true, deliverability: 'catch_all', fullName: 'Varshit', domain: 'automexiaai.in' },
+      'Varshit',
+      'automexiaai.in'
+    );
+    assert.equal(singleNameTop.email, 'varshit@automexiaai.in');
+    assert.equal(singleNameTop.pattern, 'first');
+
+    // 5. Undeliverable domains do not get classified as catch-all/risky
+    const undeliverableState = classifyEmailDeliverability({
+      ok: true,
+      found: false,
+      email: null,
+      deliverability: 'undeliverable',
+    });
+    assert.equal(undeliverableState.isUndeliverable, true);
+    assert.equal(undeliverableState.isCatchAllOrRisky, false);
   });
 
   it('Requirement 2: Result Card State - Undeliverable / Not Found (found: false & deliverability: undeliverable)', () => {
