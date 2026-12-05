@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import {
   classifyEmailDeliverability,
   extractSingleTopCandidate,
+  getFindEmailPresentation,
   normalizeFindEmailResult,
 } from '../src/lib/findEmailResult.js';
 
@@ -43,13 +44,13 @@ describe('Find Email Sandbox - Requirements Verification', () => {
     );
   });
 
-  it('Requirement 2: Result Card State - Deliverable / Verified Mailbox (found: true & email present)', () => {
+  it('Requirement 2: Result Card State - Pattern Match / Honest Copy (found: true & email present)', () => {
     assert.equal(
       appJsxContent.includes('isDeliverable'),
       true,
       'Must determine deliverable state'
     );
-    // Verified email displayed
+    // Email displayed
     assert.equal(
       appJsxContent.includes('{emailResult.email}'),
       true,
@@ -61,23 +62,83 @@ describe('Find Email Sandbox - Requirements Verification', () => {
       true,
       'Must display pattern badge'
     );
-    // deliverability: 'deliverable' / SMTP Verified badge
+    // Honest presentation labels & removal of old SMTP-verified claims
     assert.equal(
-      appJsxContent.includes('SMTP Verified'),
+      appJsxContent.includes('getFindEmailPresentation(emailResult)'),
       true,
-      'Must display SMTP Verified badge'
+      'Must compute honest presentation labels from findEmailResult'
     );
     assert.equal(
-      appJsxContent.includes('deliverable'),
+      appJsxContent.includes('{presentation.badgeLabel}'),
       true,
-      'Must include deliverable indicator'
+      'Must render presentation badgeLabel'
+    );
+    assert.equal(
+      appJsxContent.includes('{presentation.sectionLabel}'),
+      true,
+      'Must render presentation sectionLabel'
+    );
+    assert.equal(
+      appJsxContent.includes('{presentation.note}'),
+      true,
+      'Must render presentation note'
+    );
+    assert.equal(
+      appJsxContent.includes('SMTP Verified'),
+      false,
+      'Must not claim SMTP Verified in sandbox result'
+    );
+    assert.equal(
+      appJsxContent.includes('100% SMTP Handshake Verified'),
+      false,
+      'Must not claim 100% SMTP Handshake Verified in sandbox result'
+    );
+    assert.equal(
+      appJsxContent.includes('Verified Email Address'),
+      false,
+      'Must not claim Verified Email Address in sandbox result'
     );
     // Copy email button
     assert.equal(
       appJsxContent.includes('handleCopyEmail(emailResult.email)'),
       true,
-      'Must have one-click copy button for verified email'
+      'Must have one-click copy button for candidate email'
     );
+  });
+
+  it('Requirement 2: Response with verification "pattern_only" renders "Likely patterns (not verified)" label and does not render "Verified"', () => {
+    const patternOnlyResponse = normalizeFindEmailResult(
+      {
+        ok: true,
+        found: true,
+        email: 'patrick@stripe.com',
+        pattern: 'first',
+        verification: 'pattern_only',
+        fullName: 'Patrick Collison',
+        domain: 'stripe.com',
+      },
+      'Patrick Collison',
+      'stripe.com'
+    );
+
+    const presentation = getFindEmailPresentation(patternOnlyResponse);
+    assert.equal(presentation.isPatternOnly, true);
+    assert.equal(presentation.badgeLabel, 'Likely patterns (not verified)');
+    assert.equal(presentation.sectionLabel, 'Likely patterns (not verified)');
+    assert.equal(
+      presentation.note,
+      'We show the most common email formats for this company. We have not confirmed these addresses exist.'
+    );
+
+    const renderedText = [
+      presentation.badgeLabel,
+      presentation.sectionLabel,
+      presentation.note,
+      presentation.footerHeadline,
+      presentation.footerBody,
+    ].join(' ');
+    assert.equal(renderedText.includes('Likely patterns (not verified)'), true);
+    assert.equal(renderedText.includes('Verified'), false);
   });
 
   it('Requirement 2: Result Card State - Catch-All Domain Notice (deliverability: catch_all)', () => {

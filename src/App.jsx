@@ -59,13 +59,14 @@ import {
 import {
   classifyEmailDeliverability,
   extractSingleTopCandidate,
+  getFindEmailPresentation,
   normalizeFindEmailResult,
 } from './lib/findEmailResult';
 
 export { Pricing, Navbar, PricingPage, LegalPolicyView, Footer, GhostIcon, AgencyPage, PilotModal };
 
 // API Base URL (defaults to production backend)
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || import.meta.env.NEXT_PUBLIC_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || 'https://ghostlead.automexiaai.in';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || import.meta.env.NEXT_PUBLIC_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || 'https://api.ghostlead.co').trim().replace(/\/+$/, '');
 
 // Safe in-memory store for sandbox demo counter (avoids persistent storage and PII)
 const sandboxMemoryStore = new Map();
@@ -1306,7 +1307,7 @@ export default function App() {
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-black/[0.04] text-[10px] font-semibold text-[#86868b] uppercase tracking-wider">
                         <span>Pattern Intelligence Radar</span>
-                        <span className="text-blue-600 animate-pulse">Verifying email address...</span>
+                        <span className="text-blue-600 animate-pulse">Discovering email patterns...</span>
                       </div>
 
                       <div className="p-2.5 rounded-xl border bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs flex items-center justify-between text-xs">
@@ -1328,14 +1329,14 @@ export default function App() {
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="text-base flex-shrink-0">⚙️</span>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: Pattern Discovery &amp; Deliverability Check</div>
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: Pattern Discovery &amp; Format Match</div>
                             <div className="text-[11px] text-[#86868b] truncate">
-                              Testing email patterns and MX mailbox response
+                              Matching common company email formats
                             </div>
                           </div>
                         </div>
                         <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-full flex-shrink-0 animate-pulse">
-                          <RefreshCw className="w-3 h-3 animate-spin" /> Verifying...
+                          <RefreshCw className="w-3 h-3 animate-spin" /> Matching...
                         </span>
                       </div>
                     </motion.div>
@@ -1343,6 +1344,8 @@ export default function App() {
                     (() => {
                       const { isCatchAll: isCatchAllNormalized, isRisky, isCatchAllOrRisky } =
                         classifyEmailDeliverability(emailResult);
+                      const presentation = getFindEmailPresentation(emailResult);
+                      const isPatternOnly = presentation.isPatternOnly;
                       const isCatchAll =
                         emailResult.deliverability === 'catch_all' || isCatchAllNormalized;
                       const isDeliverable = Boolean(
@@ -1390,11 +1393,19 @@ export default function App() {
                                 </span>
                               )}
                               {isDeliverable ? (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 border border-emerald-200/60 text-emerald-700 shadow-2xs">
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />
-                                  <span>SMTP Verified</span>
-                                  <span className="text-emerald-400 font-normal">·</span>
-                                  <span className="font-mono text-[11px] font-medium text-emerald-800">deliverable</span>
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border shadow-2xs ${
+                                    isPatternOnly
+                                      ? 'bg-amber-50 border-amber-200/60 text-amber-800'
+                                      : 'bg-blue-50 border-blue-200/60 text-blue-700'
+                                  }`}
+                                >
+                                  <Sparkles
+                                    className={`w-3.5 h-3.5 flex-shrink-0 ${
+                                      isPatternOnly ? 'text-amber-600' : 'text-blue-500'
+                                    }`}
+                                  />
+                                  <span>{presentation.badgeLabel}</span>
                                 </span>
                               ) : isCatchAllOrRisky ? (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 border border-amber-200/60 text-amber-800 shadow-2xs">
@@ -1412,11 +1423,19 @@ export default function App() {
 
                           {/* 1. DELIVERABLE / FOUND STATE */}
                           {isDeliverable && (
-                            <div className="bg-gradient-to-br from-slate-50/90 via-emerald-50/20 to-blue-50/20 border border-emerald-200/60 rounded-xl p-4 sm:p-4.5 shadow-xs">
-                              <div className="flex items-center justify-between gap-2 mb-2">
-                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>Verified Email Address</span>
+                            <div className="bg-gradient-to-br from-slate-50/90 via-blue-50/20 to-slate-50/40 border border-slate-200/80 rounded-xl p-4 sm:p-4.5 shadow-xs">
+                              <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <div
+                                  className={`flex items-center gap-1.5 text-[11px] font-semibold tracking-wider ${
+                                    isPatternOnly ? 'text-amber-800' : 'text-blue-700 uppercase'
+                                  }`}
+                                >
+                                  <Sparkles
+                                    className={`w-3.5 h-3.5 ${
+                                      isPatternOnly ? 'text-amber-600' : 'text-blue-600'
+                                    }`}
+                                  />
+                                  <span>{presentation.sectionLabel}</span>
                                 </div>
                                 {emailResult.pattern && (
                                   <span className="font-mono text-[11px] bg-blue-100/80 text-blue-800 px-2.5 py-0.5 rounded-full font-semibold border border-blue-200/60 shadow-2xs">
@@ -1424,6 +1443,11 @@ export default function App() {
                                   </span>
                                 )}
                               </div>
+                              {presentation.note && (
+                                <p className="text-xs text-slate-600 mb-2">
+                                  {presentation.note}
+                                </p>
+                              )}
 
                               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                                 <div className="font-mono text-base sm:text-lg font-bold text-slate-900 break-all select-all">
@@ -1456,9 +1480,9 @@ export default function App() {
                               {candidateEmail && (
                                 <div className="bg-gradient-to-br from-amber-50/70 via-slate-50/60 to-white border border-amber-200/70 rounded-xl p-4 shadow-xs">
                                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 uppercase tracking-wider">
+                                    <div className={`flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 tracking-wider ${isPatternOnly ? '' : 'uppercase'}`}>
                                       <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                                      <span>Top Candidate Email</span>
+                                      <span>{presentation.sectionLabel}</span>
                                     </div>
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span className="inline-flex items-center gap-1 text-[11px] bg-amber-100/90 text-amber-900 px-2.5 py-0.5 rounded-full font-semibold border border-amber-200/70 shadow-2xs">
@@ -1472,6 +1496,11 @@ export default function App() {
                                       )}
                                     </div>
                                   </div>
+                                  {presentation.note && (
+                                    <p className="text-xs text-amber-900/90 mb-2">
+                                      {presentation.note}
+                                    </p>
+                                  )}
                                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
                                     <div className="font-mono text-base sm:text-lg font-bold text-slate-900 break-all select-all">
                                       {candidateEmail}
@@ -1536,7 +1565,7 @@ export default function App() {
                                 Not found / Undeliverable
                               </h3>
                               <p className="mt-1.5 text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
-                                No active mailbox could be verified for <strong className="text-slate-700">{targetName}</strong> at <span className="font-mono text-slate-700 font-medium">{targetDomain}</span>. The mail server reported candidate addresses as undeliverable.
+                                No likely email pattern could be confirmed for <strong className="text-slate-700">{targetName}</strong> at <span className="font-mono text-slate-700 font-medium">{targetDomain}</span>.
                               </p>
                               <div className="mt-4 flex flex-wrap gap-2 justify-center">
                                 <button
@@ -1562,8 +1591,8 @@ export default function App() {
                               <p>
                                 {isDeliverable ? (
                                   <>
-                                    <strong className="text-[#1d1d1f] font-semibold">100% SMTP Handshake Verified.</strong>{' '}
-                                    Active mailbox verified at source. Export enriched leads directly inside the GhostLead Dashboard &amp; Chrome Extension.
+                                    <strong className="text-[#1d1d1f] font-semibold">{presentation.footerHeadline}</strong>{' '}
+                                    {presentation.footerBody}
                                   </>
                                 ) : isCatchAllOrRisky ? (
                                   <>
@@ -1624,10 +1653,10 @@ export default function App() {
                     <div key="email-idle-prompt" className="border border-dashed border-slate-200 rounded-2xl p-8 bg-slate-50/50 text-center">
                       <Sparkles className="h-6 w-6 text-slate-400 mx-auto mb-3" aria-hidden="true" />
                       <p className="text-sm font-semibold text-slate-700">
-                        Find &amp; verify professional email addresses
+                        Find likely professional email addresses
                       </p>
                       <p className="mt-1 text-sm text-slate-500">
-                        Enter any contact&apos;s name (single or full) and corporate domain to discover and verify mailbox deliverability.
+                        Enter any contact&apos;s name (single or full) and corporate domain to discover likely email patterns.
                       </p>
                     </div>
                   )

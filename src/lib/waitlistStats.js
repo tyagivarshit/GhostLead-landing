@@ -122,7 +122,7 @@ export async function fetchWaitlistStats({
     return null;
   }
 
-  const baseUrl = apiBaseUrl || getApiBaseUrl();
+  const baseUrl = String(apiBaseUrl || getApiBaseUrl()).trim().replace(/\/+$/, '');
   const endpoint = `${baseUrl}/billing/waitlist-stats`;
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;

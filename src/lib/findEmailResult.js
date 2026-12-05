@@ -175,6 +175,9 @@ export function normalizeFindEmailResult(data, fallbackName = '', fallbackDomain
   if (data.status !== undefined) {
     normalized.status = data.status;
   }
+  if (data.verification !== undefined) {
+    normalized.verification = data.verification;
+  }
   if (data.isCatchAll !== undefined || data.catchAll !== undefined) {
     normalized.isCatchAll = Boolean(data.isCatchAll || data.catchAll || isCatchAll);
   }
@@ -188,4 +191,54 @@ export function normalizeFindEmailResult(data, fallbackName = '', fallbackDomain
   }
 
   return normalized;
+}
+
+export const PATTERN_ONLY_LABEL = 'Likely patterns (not verified)';
+export const PATTERN_ONLY_NOTE =
+  'We show the most common email formats for this company. We have not confirmed these addresses exist.';
+
+/**
+ * Returns honest UI labels and explanatory notes for a normalized find-email response.
+ */
+export function getFindEmailPresentation(result) {
+  const verification = String(result?.verification || '').trim().toLowerCase();
+  const isPatternOnly = verification === 'pattern_only';
+  const { isCatchAllOrRisky, isDeliverable } = classifyEmailDeliverability(result);
+
+  if (isDeliverable) {
+    return {
+      isPatternOnly,
+      badgeLabel: isPatternOnly ? PATTERN_ONLY_LABEL : 'Candidate Pattern',
+      sectionLabel: isPatternOnly ? PATTERN_ONLY_LABEL : 'Suggested Email Pattern',
+      note: isPatternOnly ? PATTERN_ONLY_NOTE : '',
+      footerHeadline: isPatternOnly
+        ? 'Pattern-based suggestion only.'
+        : 'Pattern match generated from company format signals.',
+      footerBody: isPatternOnly
+        ? 'We show the most common email formats for this company. Export enriched leads directly inside the GhostLead Dashboard & Chrome Extension.'
+        : 'Export enriched leads directly inside the GhostLead Dashboard & Chrome Extension.',
+    };
+  }
+
+  if (isCatchAllOrRisky) {
+    return {
+      isPatternOnly,
+      badgeLabel: 'Catch-All / Risky',
+      sectionLabel: isPatternOnly ? PATTERN_ONLY_LABEL : 'Top Candidate Email',
+      note: isPatternOnly ? PATTERN_ONLY_NOTE : '',
+      footerHeadline: 'Catch-all & risky domains require deep verification.',
+      footerBody:
+        "Use GhostLead's multi-signal scoring engine to safely verify and export contacts on catch-all servers.",
+    };
+  }
+
+  return {
+    isPatternOnly,
+    badgeLabel: 'Not found / Undeliverable',
+    sectionLabel: 'Not found / Undeliverable',
+    note: '',
+    footerHeadline: 'GhostLead protects your domain reputation.',
+    footerBody:
+      'Dead and undeliverable mailboxes never consume your sending credits or trigger ISP bounce penalties.',
+  };
 }

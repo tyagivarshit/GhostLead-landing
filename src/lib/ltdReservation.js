@@ -66,7 +66,7 @@ export function getApiBaseUrl(customEnv) {
     env.VITE_API_BASE_URL ||
     env.NEXT_PUBLIC_API_BASE_URL ||
     env.VITE_BACKEND_URL ||
-    'https://ghostlead.automexiaai.in';
+    'https://api.ghostlead.co';
 
   url = String(url).trim().replace(/\/+$/, '');
 
@@ -156,7 +156,7 @@ export async function postBillingReserveLtd({
     };
   }
 
-  const baseUrl = apiBaseUrl || getApiBaseUrl();
+  const baseUrl = String(apiBaseUrl || getApiBaseUrl()).trim().replace(/\/+$/, '');
   const endpoint = `${baseUrl}/billing/reserve-ltd`;
 
   if (typeof fetchFn !== 'function') {

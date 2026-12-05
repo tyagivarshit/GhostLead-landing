@@ -53,7 +53,7 @@ describe('Feature flag and URL resolution', () => {
     );
     assert.equal(
       getApiBaseUrl({}),
-      'https://ghostlead.automexiaai.in'
+      'https://api.ghostlead.co'
     );
   });
 });
@@ -835,7 +835,7 @@ describe('Source-guard compliance on changed files', () => {
 
     // Default host check
     const defaultHost = getApiBaseUrl({});
-    assert.equal(defaultHost, 'https://ghostlead.automexiaai.in');
+    assert.equal(defaultHost, 'https://api.ghostlead.co');
   });
 });
 
