@@ -6,7 +6,11 @@ import { fileURLToPath } from 'node:url';
 import {
   PATTERN_ONLY_LABEL,
   PATTERN_ONLY_NOTE,
+  SANDBOX_MESSAGES,
+  TURNSTILE_SCRIPT_URL,
   classifyEmailDeliverability,
+  computeSandboxChecksCount,
+  createTurnstileController,
   extractSingleTopCandidate,
   getFindEmailPresentation,
   normalizeFindEmailResult,
@@ -20,17 +24,22 @@ const appJsxPath = path.join(repoRoot, 'src', 'App.jsx');
 describe('Find Email Sandbox - Requirements Verification', () => {
   const appJsxContent = fs.readFileSync(appJsxPath, 'utf8');
 
-  it('Requirement 1: Input Support allows single names and full names, sending { fullName: trimmedName, domain: cleanDomain }', () => {
-    // Verifies trimmedName and cleanDomain are created and sent
+  it('Requirement 1: Input Support allows single names and full names, sending { fullName: trimmedName, domain: cleanDomain, turnstileToken }', () => {
+    // Verifies trimmedName, cleanDomain, and turnstileToken are created and sent
     assert.equal(
       appJsxContent.includes('fullName: trimmedName'),
       true,
-      'Must send { fullName: trimmedName, domain: cleanDomain }'
+      'Must send { fullName: trimmedName, domain: cleanDomain, turnstileToken }'
     );
     assert.equal(
       appJsxContent.includes('domain: cleanDomain'),
       true,
       'Must send domain: cleanDomain'
+    );
+    assert.equal(
+      appJsxContent.includes('turnstileToken'),
+      true,
+      'Must include turnstileToken in sandbox request bodies'
     );
     // Verifies single-name or full-name inputs are permitted without multi-word restriction
     assert.equal(
@@ -389,6 +398,262 @@ describe('Find Email Sandbox - Requirements Verification', () => {
         `Forbidden token "${token}" found in App.jsx`
       );
     }
+  });
+});
+
+describe('Sandbox Turnstile & Quota Integration', () => {
+  const appJsxContent = fs.readFileSync(appJsxPath, 'utf8');
+  const findEmailResultPath = path.join(repoRoot, 'src', 'lib', 'findEmailResult.js');
+  const findEmailResultContent = fs.readFileSync(findEmailResultPath, 'utf8');
+
+  it('includes turnstileToken in both check-domain and find-email POST bodies and sets credentials: include', () => {
+    const checkDomainBlockMatch = appJsxContent.match(
+      /\/api\/public\/check-domain[\s\S]{0,400}?body:\s*JSON\.stringify\(\{[\s\S]*?\}\)/
+    );
+    assert.ok(checkDomainBlockMatch, 'check-domain fetch call must be present');
+    assert.equal(
+      checkDomainBlockMatch[0].includes("credentials: 'include'"),
+      true,
+      'check-domain fetch must set credentials: include'
+    );
+    assert.equal(
+      checkDomainBlockMatch[0].includes('domain: cleanDomain'),
+      true,
+      'check-domain body must keep domain: cleanDomain'
+    );
+    assert.equal(
+      checkDomainBlockMatch[0].includes('turnstileToken'),
+      true,
+      'check-domain body must include turnstileToken'
+    );
+
+    const findEmailBlockMatch = appJsxContent.match(
+      /\/api\/public\/find-email[\s\S]{0,400}?body:\s*JSON\.stringify\(\{[\s\S]*?\}\)/
+    );
+    assert.ok(findEmailBlockMatch, 'find-email fetch call must be present');
+    assert.equal(
+      findEmailBlockMatch[0].includes("credentials: 'include'"),
+      true,
+      'find-email fetch must set credentials: include'
+    );
+    assert.equal(
+      findEmailBlockMatch[0].includes('fullName: trimmedName'),
+      true,
+      'find-email body must keep fullName: trimmedName'
+    );
+    assert.equal(
+      findEmailBlockMatch[0].includes('domain: cleanDomain'),
+      true,
+      'find-email body must keep domain: cleanDomain'
+    );
+    assert.equal(
+      findEmailBlockMatch[0].includes('turnstileToken'),
+      true,
+      'find-email body must include turnstileToken'
+    );
+  });
+
+  it('loads Turnstile script once and reads site key from import.meta.env.VITE_TURNSTILE_SITE_KEY', () => {
+    assert.equal(
+      TURNSTILE_SCRIPT_URL.startsWith('https://challenges.cloudflare.com/turnstile/v0/api.js'),
+      true
+    );
+    assert.equal(
+      appJsxContent.includes('import.meta.env.VITE_TURNSTILE_SITE_KEY'),
+      true,
+      'App.jsx must read site key from import.meta.env.VITE_TURNSTILE_SITE_KEY'
+    );
+    assert.equal(
+      appJsxContent.includes('https://challenges.cloudflare.com/turnstile/v0/api.js'),
+      true,
+      'App.jsx must reference official Turnstile script URL'
+    );
+    assert.equal(
+      appJsxContent.includes('turnstileScriptPromise'),
+      true,
+      'App.jsx loader must deduplicate script loading via cached promise'
+    );
+  });
+
+  it('handles 403 challenge_failed, 503 sandbox_unavailable, and 429 quota_exceeded messages while preserving rate_limited', () => {
+    assert.equal(
+      SANDBOX_MESSAGES.CHALLENGE_FAILED,
+      'Security check failed. Please try again.'
+    );
+    assert.equal(
+      SANDBOX_MESSAGES.SANDBOX_UNAVAILABLE,
+      'Sandbox is busy right now. Please try again in a few minutes.'
+    );
+    assert.equal(
+      SANDBOX_MESSAGES.QUOTA_EXCEEDED,
+      'You have used your 5 free checks for today. Come back tomorrow or sign up for full access.'
+    );
+    assert.equal(
+      SANDBOX_MESSAGES.UNAVAILABLE,
+      'Security check unavailable right now'
+    );
+
+    assert.equal(
+      findEmailResultContent.includes('Security check failed. Please try again.'),
+      true
+    );
+    assert.equal(
+      findEmailResultContent.includes('Sandbox is busy right now. Please try again in a few minutes.'),
+      true
+    );
+    assert.equal(
+      findEmailResultContent.includes(
+        'You have used your 5 free checks for today. Come back tomorrow or sign up for full access.'
+      ),
+      true
+    );
+
+    assert.equal(appJsxContent.includes("errorCode === 'challenge_failed'"), true);
+    assert.equal(appJsxContent.includes('res?.status === 403'), true);
+    assert.equal(appJsxContent.includes("errorCode === 'sandbox_unavailable'"), true);
+    assert.equal(appJsxContent.includes('res?.status === 503'), true);
+    assert.equal(appJsxContent.includes("errorCode === 'quota_exceeded'"), true);
+    assert.equal(appJsxContent.includes("errorCode === 'rate_limited'"), true);
+    assert.equal(appJsxContent.includes("errorCode === 'domain_rate_limited'"), true);
+  });
+
+  it('computes sandbox checks count from server remaining/used quota when available and falls back to in-memory increment', () => {
+    assert.equal(computeSandboxChecksCount({ ok: true, remaining: 4 }, 0), 1);
+    assert.equal(computeSandboxChecksCount({ ok: true, remaining: 0 }, 4), 5);
+    assert.equal(computeSandboxChecksCount({ ok: true, quota: { remaining: 2 } }, 0), 3);
+    assert.equal(computeSandboxChecksCount({ ok: true, used: 3 }, 0), 3);
+    assert.equal(computeSandboxChecksCount({ ok: true, quota: { used: 5 } }, 2), 5);
+    assert.equal(computeSandboxChecksCount({ ok: false, error: 'quota_exceeded' }, 1), 5);
+    assert.equal(computeSandboxChecksCount({ ok: true }, 2), 3);
+    assert.equal(computeSandboxChecksCount({ ok: true }, 5), 5);
+  });
+
+  it('missing site key shows unavailable message and makes no script load, widget render, or fetch', async () => {
+    let scriptLoaded = false;
+    let renderCalled = false;
+
+    const controller = createTurnstileController({
+      getSiteKey: () => '',
+      loadScript: async () => {
+        scriptLoaded = true;
+        return {
+          render: () => {
+            renderCalled = true;
+            return 'widget-1';
+          },
+          execute: () => {},
+          reset: () => {},
+        };
+      },
+      getContainer: () => ({ id: 'turnstile-box' }),
+    });
+
+    await assert.rejects(
+      () => controller.execute(),
+      (err) => {
+        assert.equal(err.message, 'Security check unavailable right now');
+        assert.equal(err.code, 'missing_site_key');
+        return true;
+      }
+    );
+
+    assert.equal(scriptLoaded, false);
+    assert.equal(renderCalled, false);
+
+    // App.jsx guards both handlers with !TURNSTILE_SITE_KEY before any fetch
+    const demoVerifyMatch = appJsxContent.match(
+      /const handleDemoVerify = async[\s\S]*?const endpoint = `\$\{API_BASE_URL\}\/api\/public\/check-domain`;/
+    );
+    assert.ok(demoVerifyMatch);
+    assert.equal(
+      demoVerifyMatch[0].includes('if (!TURNSTILE_SITE_KEY)'),
+      true,
+      'handleDemoVerify must abort before fetch when VITE_TURNSTILE_SITE_KEY is unset'
+    );
+    assert.equal(
+      demoVerifyMatch[0].includes('SANDBOX_MESSAGES.UNAVAILABLE'),
+      true,
+      'handleDemoVerify must show unavailable message when site key is unset'
+    );
+
+    const findEmailMatch = appJsxContent.match(
+      /const handleFindEmail = async[\s\S]*?const endpoint = `\$\{API_BASE_URL\}\/api\/public\/find-email`;/
+    );
+    assert.ok(findEmailMatch);
+    assert.equal(
+      findEmailMatch[0].includes('if (!TURNSTILE_SITE_KEY)'),
+      true,
+      'handleFindEmail must abort before fetch when VITE_TURNSTILE_SITE_KEY is unset'
+    );
+    assert.equal(
+      findEmailMatch[0].includes('SANDBOX_MESSAGES.UNAVAILABLE'),
+      true,
+      'handleFindEmail must show unavailable message when site key is unset'
+    );
+  });
+
+  it('Turnstile controller renders once in invisible/managed mode on submit, yields a fresh token per submit, and resets after request', async () => {
+    const renderCalls = [];
+    const executeCalls = [];
+    const resetCalls = [];
+    let tokenSeq = 0;
+    let activeOptions = null;
+
+    const mockTurnstile = {
+      render(container, options) {
+        renderCalls.push({ container, options });
+        activeOptions = options;
+        return 'widget-0';
+      },
+      execute(target) {
+        executeCalls.push(target);
+        tokenSeq += 1;
+        activeOptions.callback(`token-${tokenSeq}`);
+      },
+      reset(id) {
+        resetCalls.push(id);
+      },
+    };
+
+    const controller = createTurnstileController({
+      getSiteKey: () => 'test-site-key',
+      loadScript: async () => mockTurnstile,
+      getContainer: () => ({ id: 'sandbox-turnstile' }),
+    });
+
+    const token1 = await controller.execute();
+    controller.reset(mockTurnstile);
+    const token2 = await controller.execute();
+    controller.reset(mockTurnstile);
+
+    assert.equal(token1, 'token-1');
+    assert.equal(token2, 'token-2');
+    assert.equal(renderCalls.length, 1);
+    assert.equal(renderCalls[0].options.execution, 'execute');
+    assert.equal(renderCalls[0].options.appearance, 'interaction-only');
+    assert.deepEqual(executeCalls, ['widget-0', 'widget-0']);
+    assert.deepEqual(resetCalls, ['widget-0', 'widget-0']);
+
+    // Error callback rejects with challenge failed message
+    const failingTurnstile = {
+      render(_container, options) {
+        activeOptions = options;
+        return 'widget-err';
+      },
+      execute() {
+        activeOptions['error-callback']();
+      },
+      reset() {},
+    };
+    const failingController = createTurnstileController({
+      getSiteKey: () => 'test-site-key',
+      loadScript: async () => failingTurnstile,
+      getContainer: () => ({ id: 'sandbox-turnstile' }),
+    });
+    await assert.rejects(
+      () => failingController.execute(),
+      (err) => err.message === 'Security check failed. Please try again.'
+    );
   });
 });
 

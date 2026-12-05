@@ -197,6 +197,197 @@ export const PATTERN_ONLY_LABEL = 'Likely patterns (not verified)';
 export const PATTERN_ONLY_NOTE =
   'We show the most common email formats for this company. We have not confirmed these addresses exist.';
 
+export const TURNSTILE_SCRIPT_URL =
+  'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+
+export const SANDBOX_MAX_CHECKS = 5;
+
+export const SANDBOX_MESSAGES = {
+  UNAVAILABLE: 'Security check unavailable right now',
+  CHALLENGE_FAILED: 'Security check failed. Please try again.',
+  SANDBOX_UNAVAILABLE: 'Sandbox is busy right now. Please try again in a few minutes.',
+  QUOTA_EXCEEDED:
+    'You have used your 5 free checks for today. Come back tomorrow or sign up for full access.',
+  RATE_LIMITED: 'Rate limit exceeded. Please wait a few moments before trying again.',
+};
+
+/**
+ * Computes the updated sandbox checks count (0..maxChecks) using the server's
+ * remaining/used quota fields when available, falling back to incrementing
+ * the in-memory count.
+ */
+export function computeSandboxChecksCount(
+  data,
+  currentCount = 0,
+  maxChecks = SANDBOX_MAX_CHECKS
+) {
+  const safeCurrent = Math.max(0, Math.min(maxChecks, Number(currentCount) || 0));
+
+  const usedCandidates = [data?.quota?.used, data?.used, data?.checksUsed];
+  for (const val of usedCandidates) {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      return Math.max(0, Math.min(maxChecks, Math.round(val)));
+    }
+  }
+
+  const remainingCandidates = [
+    data?.quota?.remaining,
+    data?.remaining,
+    data?.checksRemaining,
+    data?.quotaRemaining,
+  ];
+  for (const val of remainingCandidates) {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      return Math.max(0, Math.min(maxChecks, maxChecks - Math.round(val)));
+    }
+  }
+
+  if (data?.error === 'quota_exceeded') {
+    return maxChecks;
+  }
+
+  return Math.min(maxChecks, safeCurrent + 1);
+}
+
+/**
+ * Creates a Turnstile widget controller for invisible/managed explicit execution:
+ * renders on first submit, produces a fresh single-use token per submit, and resets
+ * the widget after each request.
+ */
+export function createTurnstileController({
+  getSiteKey,
+  loadScript,
+  getContainer,
+  timeoutMs = 30000,
+}) {
+  let widgetId = null;
+  let pending = null;
+
+  const makeError = (message, code) => {
+    const err = new Error(message);
+    err.code = code;
+    return err;
+  };
+
+  const clearPending = () => {
+    if (pending?.timerId) {
+      clearTimeout(pending.timerId);
+    }
+    pending = null;
+  };
+
+  const settlePendingError = (message, code = 'challenge_failed') => {
+    if (!pending) return;
+    const { reject } = pending;
+    clearPending();
+    reject(makeError(message, code));
+  };
+
+  const reset = (turnstileApi) => {
+    const api =
+      turnstileApi ||
+      (typeof window !== 'undefined' ? window.turnstile : null);
+    if (api && widgetId !== null && widgetId !== undefined) {
+      try {
+        api.reset(widgetId);
+      } catch {
+        // ignore reset errors if widget was already removed
+      }
+    }
+  };
+
+  const remove = (turnstileApi) => {
+    clearPending();
+    const api =
+      turnstileApi ||
+      (typeof window !== 'undefined' ? window.turnstile : null);
+    if (
+      api &&
+      widgetId !== null &&
+      widgetId !== undefined &&
+      typeof api.remove === 'function'
+    ) {
+      try {
+        api.remove(widgetId);
+      } catch {
+        // ignore remove errors
+      }
+    }
+    widgetId = null;
+  };
+
+  const execute = async () => {
+    const siteKey = String(getSiteKey?.() || '').trim();
+    if (!siteKey) {
+      throw makeError(SANDBOX_MESSAGES.UNAVAILABLE, 'missing_site_key');
+    }
+
+    let turnstile;
+    try {
+      turnstile = await loadScript();
+    } catch {
+      throw makeError(SANDBOX_MESSAGES.CHALLENGE_FAILED, 'challenge_failed');
+    }
+
+    const container = getContainer?.();
+    if (!turnstile || !container) {
+      throw makeError(SANDBOX_MESSAGES.CHALLENGE_FAILED, 'challenge_failed');
+    }
+
+    if (pending) {
+      settlePendingError(SANDBOX_MESSAGES.CHALLENGE_FAILED, 'challenge_failed');
+    }
+
+    return new Promise((resolve, reject) => {
+      const timerId = setTimeout(() => {
+        settlePendingError(SANDBOX_MESSAGES.CHALLENGE_FAILED, 'challenge_failed');
+        reset(turnstile);
+      }, timeoutMs);
+
+      pending = { resolve, reject, timerId };
+
+      try {
+        if (widgetId === null || widgetId === undefined) {
+          widgetId = turnstile.render(container, {
+            sitekey: siteKey,
+            execution: 'execute',
+            appearance: 'interaction-only',
+            callback: (token) => {
+              if (!pending) return;
+              const { resolve: currentResolve, reject: currentReject } = pending;
+              clearPending();
+              if (!token) {
+                currentReject(
+                  makeError(SANDBOX_MESSAGES.CHALLENGE_FAILED, 'challenge_failed')
+                );
+                return;
+              }
+              currentResolve(token);
+            },
+            'error-callback': () => {
+              settlePendingError(SANDBOX_MESSAGES.CHALLENGE_FAILED, 'challenge_failed');
+            },
+            'expired-callback': () => {
+              settlePendingError(SANDBOX_MESSAGES.CHALLENGE_FAILED, 'challenge_failed');
+            },
+          });
+        }
+
+        turnstile.execute(widgetId ?? container);
+      } catch {
+        settlePendingError(SANDBOX_MESSAGES.CHALLENGE_FAILED, 'challenge_failed');
+      }
+    });
+  };
+
+  return {
+    execute,
+    reset,
+    remove,
+    getWidgetId: () => widgetId,
+  };
+}
+
 /**
  * Returns honest UI labels and explanatory notes for a normalized find-email response.
  */

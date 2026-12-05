@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShieldCheck,
@@ -57,7 +57,12 @@ import {
   isValidPromoCode,
 } from './lib/referralLinks';
 import {
+  SANDBOX_MAX_CHECKS,
+  SANDBOX_MESSAGES,
+  TURNSTILE_SCRIPT_URL,
   classifyEmailDeliverability,
+  computeSandboxChecksCount,
+  createTurnstileController,
   extractSingleTopCandidate,
   getFindEmailPresentation,
   normalizeFindEmailResult,
@@ -67,6 +72,75 @@ export { Pricing, Navbar, PricingPage, LegalPolicyView, Footer, GhostIcon, Agenc
 
 // API Base URL (defaults to production backend)
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || import.meta.env.NEXT_PUBLIC_API_BASE_URL || import.meta.env.VITE_BACKEND_URL || 'https://api.ghostlead.co').trim().replace(/\/+$/, '');
+
+// Cloudflare Turnstile site key (name only; no value in code)
+const TURNSTILE_SITE_KEY = String(import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
+
+let turnstileScriptPromise = null;
+function loadTurnstileScript() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.reject(new Error('Turnstile unavailable'));
+  }
+  if (window.turnstile) {
+    return Promise.resolve(window.turnstile);
+  }
+  if (turnstileScriptPromise) {
+    return turnstileScriptPromise;
+  }
+
+  turnstileScriptPromise = new Promise((resolve, reject) => {
+    const existingScript = document.querySelector(
+      'script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]'
+    );
+    if (existingScript) {
+      if (window.turnstile) {
+        resolve(window.turnstile);
+        return;
+      }
+      existingScript.addEventListener(
+        'load',
+        () => {
+          if (window.turnstile) {
+            resolve(window.turnstile);
+          } else {
+            turnstileScriptPromise = null;
+            reject(new Error('Turnstile failed to initialize'));
+          }
+        },
+        { once: true }
+      );
+      existingScript.addEventListener(
+        'error',
+        () => {
+          turnstileScriptPromise = null;
+          reject(new Error('Turnstile script failed to load'));
+        },
+        { once: true }
+      );
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = TURNSTILE_SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.turnstile) {
+        resolve(window.turnstile);
+      } else {
+        turnstileScriptPromise = null;
+        reject(new Error('Turnstile failed to initialize'));
+      }
+    };
+    script.onerror = () => {
+      turnstileScriptPromise = null;
+      reject(new Error('Turnstile script failed to load'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return turnstileScriptPromise;
+}
 
 // Safe in-memory store for sandbox demo counter (avoids persistent storage and PII)
 const sandboxMemoryStore = new Map();
@@ -193,6 +267,30 @@ export default function App() {
   const [verifyStep, setVerifyStep] = useState(0);
   const [verifyError, setVerifyError] = useState(null);
   const [verifyResult, setVerifyResult] = useState(null);
+  const turnstileContainerRef = useRef(null);
+  const turnstileControllerRef = useRef(null);
+
+  const getTurnstileController = () => {
+    if (!turnstileControllerRef.current) {
+      turnstileControllerRef.current = createTurnstileController({
+        getSiteKey: () => TURNSTILE_SITE_KEY,
+        loadScript: loadTurnstileScript,
+        getContainer: () => turnstileContainerRef.current,
+      });
+    }
+    return turnstileControllerRef.current;
+  };
+
+  useEffect(() => {
+    if (TURNSTILE_SITE_KEY) {
+      loadTurnstileScript().catch(() => {
+        // Retry cleanly on submit if initial script preload fails
+      });
+    }
+    return () => {
+      turnstileControllerRef.current?.remove();
+    };
+  }, []);
 
   // Feature Flag: LTD Reserve Enabled (default false)
   const ltdReserveEnabled = isLtdReserveEnabled();
@@ -528,10 +626,91 @@ export default function App() {
     return clean;
   };
 
+  const syncChecksCount = (nextCount) => {
+    setChecksCount(nextCount);
+    try {
+      setSandboxStore(CHECKS_COUNT_KEY, nextCount.toString());
+    } catch {
+      // storage fallback
+    }
+  };
+
+  const recordSandboxCheckSuccess = (data) => {
+    const newCount = computeSandboxChecksCount(data, checksCount);
+    syncChecksCount(newCount);
+
+    // First Check Initialization: If no timestamp exists, set last_reset = Date.now()
+    let activeReset = lastReset;
+    if (!activeReset) {
+      activeReset = Date.now();
+      setLastReset(activeReset);
+      try {
+        setSandboxStore(LAST_RESET_KEY, activeReset.toString());
+      } catch {
+        // storage fallback
+      }
+    }
+
+    // Automatic Gate Trigger on 5th Completion: Exactly 800ms after the 5th result appears
+    if (newCount >= SANDBOX_MAX_CHECKS) {
+      setTimeout(() => {
+        openLimitGateModal();
+        triggerConfettiCelebration();
+      }, 800);
+    }
+  };
+
+  const applySandboxError = ({
+    res,
+    data,
+    setError,
+    defaultMessage,
+    invalidDomainMessage,
+  }) => {
+    const errorCode = data?.error;
+    const serverMessage = data?.message;
+
+    if (res?.status === 403 || errorCode === 'challenge_failed') {
+      setError(SANDBOX_MESSAGES.CHALLENGE_FAILED);
+    } else if (res?.status === 503 || errorCode === 'sandbox_unavailable') {
+      setError(SANDBOX_MESSAGES.SANDBOX_UNAVAILABLE);
+    } else if (errorCode === 'quota_exceeded') {
+      const nextCount = computeSandboxChecksCount(data, checksCount);
+      syncChecksCount(nextCount);
+      setError(SANDBOX_MESSAGES.QUOTA_EXCEEDED);
+    } else if (
+      res?.status === 429 ||
+      errorCode === 'rate_limited' ||
+      errorCode === 'domain_rate_limited'
+    ) {
+      setError(serverMessage || SANDBOX_MESSAGES.RATE_LIMITED);
+    } else if (
+      res?.status === 400 ||
+      errorCode === 'invalid_name' ||
+      errorCode === 'invalid_domain'
+    ) {
+      setError(
+        serverMessage ||
+          (errorCode === 'invalid_domain'
+            ? invalidDomainMessage
+            : 'Please provide a valid name.')
+      );
+    } else {
+      setError(serverMessage || defaultMessage);
+    }
+  };
+
   const handleDemoVerify = async (e, verifyDomain = null, verifyName = null) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
-    if (checksCount >= 5) {
+    if (isVerifying) return;
+    if (checksCount >= SANDBOX_MAX_CHECKS) {
       openLimitGateModal();
+      return;
+    }
+
+    if (!TURNSTILE_SITE_KEY) {
+      setVerifyResult(null);
+      setVerifyError(SANDBOX_MESSAGES.UNAVAILABLE);
       return;
     }
 
@@ -561,22 +740,41 @@ export default function App() {
     let res = null;
     let data = null;
     let networkError = false;
+    const turnstileController = getTurnstileController();
+
+    let turnstileToken;
+    try {
+      turnstileToken = await turnstileController.execute();
+    } catch (err) {
+      clearTimeout(stepTimer1);
+      clearTimeout(stepTimer2);
+      setIsVerifying(false);
+      setVerifyStep(0);
+      setVerifyResult(null);
+      setVerifyError(err?.message || SANDBOX_MESSAGES.CHALLENGE_FAILED);
+      turnstileController.reset();
+      return;
+    }
 
     try {
       const endpoint = `${API_BASE_URL}/api/public/check-domain`;
 
       res = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           domain: cleanDomain,
+          turnstileToken,
         }),
       });
       data = await res.json().catch(() => null);
     } catch {
       networkError = true;
+    } finally {
+      turnstileController.reset();
     }
 
     const elapsed = performance.now() - startTime;
@@ -598,47 +796,18 @@ export default function App() {
 
     if (!res || !res.ok || !data || !data.ok) {
       setVerifyResult(null);
-      const errorCode = data?.error;
-      const serverMessage = data?.message;
-
-      if (res?.status === 400 || errorCode === 'invalid_domain') {
-        setVerifyError(serverMessage || 'Please provide a valid domain name.');
-      } else {
-        setVerifyError(serverMessage || 'Could not reach the verification service.');
-      }
+      applySandboxError({
+        res,
+        data,
+        setError: setVerifyError,
+        defaultMessage: 'Could not reach the verification service.',
+        invalidDomainMessage: 'Please provide a valid domain name.',
+      });
       return;
     }
 
-    const newCount = Math.min(5, checksCount + 1);
-    setChecksCount(newCount);
-
-    // First Check Initialization: If no timestamp exists, set last_reset = Date.now()
-    let activeReset = lastReset;
-    if (!activeReset) {
-      activeReset = Date.now();
-      setLastReset(activeReset);
-      try {
-        setSandboxStore(LAST_RESET_KEY, activeReset.toString());
-      } catch {
-        // storage fallback
-      }
-    }
-
-    try {
-      setSandboxStore(CHECKS_COUNT_KEY, newCount.toString());
-    } catch {
-      // storage fallback
-    }
-
     setVerifyResult(data);
-
-    // Automatic Gate Trigger on 5th Completion: Exactly 800ms after the 5th result appears
-    if (newCount >= 5) {
-      setTimeout(() => {
-        openLimitGateModal();
-        triggerConfettiCelebration();
-      }, 800);
-    }
+    recordSandboxCheckSuccess(data);
   };
 
   const handlePresetSelect = (domainOrName, domainVal = null) => {
@@ -681,8 +850,15 @@ export default function App() {
 
   const handleFindEmail = async (e, overrideName = null, overrideDomain = null) => {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
-    if (checksCount >= 5) {
+    if (isFindingEmail) return;
+    if (checksCount >= SANDBOX_MAX_CHECKS) {
       openLimitGateModal();
+      return;
+    }
+
+    if (!TURNSTILE_SITE_KEY) {
+      setEmailResult(null);
+      setEmailError(SANDBOX_MESSAGES.UNAVAILABLE);
       return;
     }
 
@@ -711,22 +887,38 @@ export default function App() {
     let res = null;
     let data = null;
     let networkError = false;
+    const turnstileController = getTurnstileController();
+
+    let turnstileToken;
+    try {
+      turnstileToken = await turnstileController.execute();
+    } catch (err) {
+      setIsFindingEmail(false);
+      setEmailResult(null);
+      setEmailError(err?.message || SANDBOX_MESSAGES.CHALLENGE_FAILED);
+      turnstileController.reset();
+      return;
+    }
 
     try {
       const endpoint = `${API_BASE_URL}/api/public/find-email`;
       res = await fetch(endpoint, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           fullName: trimmedName,
           domain: cleanDomain,
+          turnstileToken,
         }),
       });
       data = await res.json().catch(() => null);
     } catch {
       networkError = true;
+    } finally {
+      turnstileController.reset();
     }
 
     const elapsed = performance.now() - startTime;
@@ -745,54 +937,18 @@ export default function App() {
 
     if (!res || !res.ok || !data || !data.ok) {
       setEmailResult(null);
-      const errorCode = data?.error;
-      const serverMessage = data?.message;
-
-      if (res?.status === 429 || errorCode === 'rate_limited') {
-        setEmailError(serverMessage || 'Rate limit exceeded. Please wait a few moments before trying again.');
-      } else if (res?.status === 400 || errorCode === 'invalid_name' || errorCode === 'invalid_domain') {
-        setEmailError(
-          serverMessage ||
-            (errorCode === 'invalid_domain'
-              ? 'Please provide a valid company domain.'
-              : 'Please provide a valid name.')
-        );
-      } else {
-        setEmailError(serverMessage || 'Could not reach the email discovery service.');
-      }
+      applySandboxError({
+        res,
+        data,
+        setError: setEmailError,
+        defaultMessage: 'Could not reach the email discovery service.',
+        invalidDomainMessage: 'Please provide a valid company domain.',
+      });
       return;
     }
 
-    const newCount = Math.min(5, checksCount + 1);
-    setChecksCount(newCount);
-
-    // First Check Initialization: If no timestamp exists, set last_reset = Date.now()
-    let activeReset = lastReset;
-    if (!activeReset) {
-      activeReset = Date.now();
-      setLastReset(activeReset);
-      try {
-        setSandboxStore(LAST_RESET_KEY, activeReset.toString());
-      } catch {
-        // storage fallback
-      }
-    }
-
-    try {
-      setSandboxStore(CHECKS_COUNT_KEY, newCount.toString());
-    } catch {
-      // storage fallback
-    }
-
     setEmailResult(normalizeFindEmailResult(data, trimmedName, cleanDomain));
-
-    // Automatic Gate Trigger on 5th Completion: Exactly 800ms after the 5th result appears
-    if (newCount >= 5) {
-      setTimeout(() => {
-        openLimitGateModal();
-        triggerConfettiCelebration();
-      }, 800);
-    }
+    recordSandboxCheckSuccess(data);
   };
 
   const handleFindEmailPreset = (presetName, presetDomain) => {
@@ -1270,6 +1426,26 @@ export default function App() {
                 </div>
               </form>
             )}
+
+            {/* Turnstile Unavailable Notice when VITE_TURNSTILE_SITE_KEY is unset */}
+            {!TURNSTILE_SITE_KEY &&
+              emailError !== SANDBOX_MESSAGES.UNAVAILABLE &&
+              verifyError !== SANDBOX_MESSAGES.UNAVAILABLE && (
+                <div
+                  role="status"
+                  className="mt-3 p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 text-xs font-medium text-amber-900 flex items-center gap-2 relative z-10"
+                >
+                  <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                  <span>{SANDBOX_MESSAGES.UNAVAILABLE}</span>
+                </div>
+              )}
+
+            {/* Cloudflare Turnstile Widget Container (invisible/managed, rendered on submit) */}
+            <div
+              ref={turnstileContainerRef}
+              className="mt-2 relative z-10 flex justify-center sm:justify-start empty:mt-0"
+              aria-live="polite"
+            />
 
             {/* Live Countdown on Limit Reached */}
             {isLimitReached && (
