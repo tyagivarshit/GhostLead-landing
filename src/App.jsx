@@ -1410,12 +1410,12 @@ export default function App() {
                               ) : isCatchAllOrRisky ? (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 border border-amber-200/60 text-amber-800 shadow-2xs">
                                   <AlertCircle className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-                                  <span>Catch-All / Risky</span>
+                                  <span>{presentation.badgeLabel}</span>
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 border border-slate-200/70 text-slate-700 shadow-2xs">
                                   <X className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
-                                  <span>Not found / Undeliverable</span>
+                                  <span>{presentation.badgeLabel}</span>
                                 </span>
                               )}
                             </div>
@@ -1589,22 +1589,8 @@ export default function App() {
                             <div className="flex items-start gap-2.5 max-w-xl text-xs text-[#6e6e73] leading-relaxed">
                               <ShieldCheck className="w-4 h-4 text-purple-600 flex-shrink-0 mt-0.5" />
                               <p>
-                                {isDeliverable ? (
-                                  <>
-                                    <strong className="text-[#1d1d1f] font-semibold">{presentation.footerHeadline}</strong>{' '}
-                                    {presentation.footerBody}
-                                  </>
-                                ) : isCatchAllOrRisky ? (
-                                  <>
-                                    <strong className="text-[#1d1d1f] font-semibold">Catch-all &amp; risky domains require deep verification.</strong>{' '}
-                                    Use GhostLead&apos;s multi-signal scoring engine to safely verify and export contacts on catch-all servers.
-                                  </>
-                                ) : (
-                                  <>
-                                    <strong className="text-[#1d1d1f] font-semibold">GhostLead protects your domain reputation.</strong>{' '}
-                                    Dead and undeliverable mailboxes never consume your sending credits or trigger ISP bounce penalties.
-                                  </>
-                                )}
+                                <strong className="text-[#1d1d1f] font-semibold">{presentation.footerHeadline}</strong>{' '}
+                                {presentation.footerBody}
                               </p>
                             </div>
                             <button

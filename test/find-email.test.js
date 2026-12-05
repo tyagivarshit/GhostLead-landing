@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  PATTERN_ONLY_LABEL,
+  PATTERN_ONLY_NOTE,
   classifyEmailDeliverability,
   extractSingleTopCandidate,
   getFindEmailPresentation,
@@ -123,12 +125,30 @@ describe('Find Email Sandbox - Requirements Verification', () => {
 
     const presentation = getFindEmailPresentation(patternOnlyResponse);
     assert.equal(presentation.isPatternOnly, true);
-    assert.equal(presentation.badgeLabel, 'Likely patterns (not verified)');
-    assert.equal(presentation.sectionLabel, 'Likely patterns (not verified)');
+    assert.equal(presentation.badgeLabel, PATTERN_ONLY_LABEL);
+    assert.equal(presentation.sectionLabel, PATTERN_ONLY_LABEL);
+    assert.equal(presentation.note, PATTERN_ONLY_NOTE);
+    assert.equal(presentation.footerHeadline, 'Pattern suggestion only.');
     assert.equal(
-      presentation.note,
-      'We show the most common email formats for this company. We have not confirmed these addresses exist.'
+      presentation.footerBody,
+      'These are common email formats for this company. Use the Chrome extension or dashboard to verify contacts before you send.'
     );
+
+    const footerText = `${presentation.footerHeadline} ${presentation.footerBody}`;
+    for (const forbidden of [
+      'deliverable',
+      'undeliverable',
+      'bounce',
+      'mailbox',
+      'verified',
+      'Verified',
+    ]) {
+      assert.equal(
+        footerText.includes(forbidden),
+        false,
+        `Pattern-only footer must not contain "${forbidden}"`
+      );
+    }
 
     const renderedText = [
       presentation.badgeLabel,
@@ -139,6 +159,34 @@ describe('Find Email Sandbox - Requirements Verification', () => {
     ].join(' ');
     assert.equal(renderedText.includes('Likely patterns (not verified)'), true);
     assert.equal(renderedText.includes('Verified'), false);
+
+    // Pattern-only precedence: even with catch_all or found: false, pattern_only wins
+    for (const variant of [
+      { ok: true, found: false, verification: 'pattern_only', deliverability: 'undeliverable' },
+      { ok: true, found: false, verification: 'pattern_only', deliverability: 'catch_all' },
+    ]) {
+      const variantPresentation = getFindEmailPresentation(variant);
+      assert.equal(variantPresentation.isPatternOnly, true);
+      assert.equal(variantPresentation.badgeLabel, PATTERN_ONLY_LABEL);
+      assert.equal(variantPresentation.sectionLabel, PATTERN_ONLY_LABEL);
+      assert.equal(variantPresentation.footerHeadline, 'Pattern suggestion only.');
+      const variantFooter = `${variantPresentation.footerHeadline} ${variantPresentation.footerBody}`;
+      for (const forbidden of [
+        'deliverable',
+        'undeliverable',
+        'bounce',
+        'mailbox',
+        'verified',
+        'Verified',
+      ]) {
+        assert.equal(variantFooter.includes(forbidden), false);
+      }
+    }
+
+    // App.jsx delegates footer copy to presentation for all branches
+    assert.equal(appJsxContent.includes('{presentation.footerHeadline}'), true);
+    assert.equal(appJsxContent.includes('{presentation.footerBody}'), true);
+    assert.equal(appJsxContent.includes('Dead and undeliverable mailboxes'), false);
   });
 
   it('Requirement 2: Result Card State - Catch-All Domain Notice (deliverability: catch_all)', () => {
