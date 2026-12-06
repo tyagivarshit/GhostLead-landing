@@ -30,7 +30,7 @@ import {
   validateEmailFormat,
   CONFIRMATION_MESSAGE,
 } from './lib/ltdReservation';
-import { useWaitlistStats, getTierWavePrice } from './lib/waitlistStats';
+import { useWaitlistStats, getTierWavePrice, isWaitlistStatsEnabled } from './lib/waitlistStats';
 import { calculateWaveMetrics } from './lib/waveMetrics';
 import { Pricing } from './components/Pricing';
 import { getPricingPlans, MODAL_TIERS } from './lib/pricingPlans';
@@ -57,6 +57,7 @@ import {
   isValidPromoCode,
 } from './lib/referralLinks';
 import {
+  PATTERN_ONLY_NOTE,
   SANDBOX_MAX_CHECKS,
   SANDBOX_MESSAGES,
   TURNSTILE_SCRIPT_URL,
@@ -147,8 +148,8 @@ const sandboxMemoryStore = new Map();
 const getSandboxStore = (key) => sandboxMemoryStore.get(key) ?? null;
 const setSandboxStore = (key, val) => { sandboxMemoryStore.set(key, String(val)); };
 
-// 6-Hour Rolling Sandbox Window
-const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+// 24-Hour Rolling Sandbox Window
+const SANDBOX_WINDOW_MS = 24 * 60 * 60 * 1000;
 const CHECKS_COUNT_KEY = 'ghostlead_sandbox_checks_count';
 const LAST_RESET_KEY = 'ghostlead_sandbox_last_reset';
 
@@ -180,7 +181,7 @@ export default function App() {
   const [emailResult, setEmailResult] = useState(null);
   const [emailError, setEmailError] = useState(null);
   const [copiedEmail, setCopiedEmail] = useState(null);
-  // 6-Hour Rolling Reset Window State
+  // 24-Hour Rolling Reset Window State
   const [lastReset, setLastReset] = useState(() => {
     try {
       const now = Date.now();
@@ -188,7 +189,7 @@ export default function App() {
       if (savedReset !== null) {
         const parsed = parseInt(savedReset, 10);
         if (!isNaN(parsed) && parsed > 0) {
-          if (now - parsed >= SIX_HOURS_MS) {
+          if (now - parsed >= SANDBOX_WINDOW_MS) {
             setSandboxStore(CHECKS_COUNT_KEY, '0');
             setSandboxStore(LAST_RESET_KEY, now.toString());
             return now;
@@ -214,7 +215,7 @@ export default function App() {
       if (savedReset !== null) {
         const parsedReset = parseInt(savedReset, 10);
         if (!isNaN(parsedReset) && parsedReset > 0) {
-          if (now - parsedReset >= SIX_HOURS_MS) {
+          if (now - parsedReset >= SANDBOX_WINDOW_MS) {
             return 0;
           }
         }
@@ -234,14 +235,14 @@ export default function App() {
 
   const [currentTime, setCurrentTime] = useState(() => Date.now());
 
-  // 6-Hour Rolling Window Live Timer & Automatic Expiration Unlock
+  // 24-Hour Rolling Window Live Timer & Automatic Expiration Unlock
   useEffect(() => {
     const timer = setInterval(() => {
       const now = Date.now();
       setCurrentTime(now);
 
       if (lastReset) {
-        if (now - lastReset >= SIX_HOURS_MS) {
+        if (now - lastReset >= SANDBOX_WINDOW_MS) {
           setChecksCount(0);
           setLastReset(now);
           try {
@@ -258,7 +259,7 @@ export default function App() {
   }, [lastReset]);
 
   const isLimitReached = checksCount >= 5;
-  const remainingMs = lastReset ? Math.max(0, SIX_HOURS_MS - (currentTime - lastReset)) : SIX_HOURS_MS;
+  const remainingMs = lastReset ? Math.max(0, SANDBOX_WINDOW_MS - (currentTime - lastReset)) : SANDBOX_WINDOW_MS;
   const remainingTotalSeconds = Math.floor(remainingMs / 1000);
   const countdownHours = Math.floor(remainingTotalSeconds / 3600);
   const countdownMinutes = Math.floor((remainingTotalSeconds % 3600) / 60);
@@ -294,10 +295,12 @@ export default function App() {
 
   // Feature Flag: LTD Reserve Enabled (default false)
   const ltdReserveEnabled = isLtdReserveEnabled();
+  // Feature Flag: Waitlist Stats Polling Enabled (default false; only exact 'true' enables)
+  const waitlistStatsEnabled = isWaitlistStatsEnabled();
 
   // Flag True: Poll GET {API}/billing/waitlist-stats (Supabase count bypassed)
   const { stats: waitlistStats } = useWaitlistStats({
-    isEnabled: ltdReserveEnabled,
+    isEnabled: waitlistStatsEnabled,
     apiBaseUrl: API_BASE_URL,
   });
 
@@ -1176,7 +1179,7 @@ export default function App() {
               <div>
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 uppercase tracking-wider mb-0.5">
                   <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
-                  {sandboxTab === 'find-email' ? 'Live Pattern Intelligence Engine' : 'Live Mail Server Health Inspector'}
+                  {sandboxTab === 'find-email' ? 'Find likely email formats for any company' : 'Live Mail Server Health Inspector'}
                 </div>
                 <h2 className="text-lg sm:text-xl font-semibold text-[#1d1d1f] tracking-tight">
                   {sandboxTab === 'find-email'
@@ -1192,7 +1195,7 @@ export default function App() {
 
               {/* Checks Used Pill */}
               <div className="self-start sm:self-center flex items-center gap-2 bg-black/[0.03] border border-black/[0.04] px-3.5 py-1.5 rounded-full text-xs font-medium flex-shrink-0">
-                <span className="text-[#86868b]">UI Demo Checks:</span>
+                <span className="text-[#86868b]">Free checks left:</span>
                 <span className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${
                   isLimitReached ? 'bg-rose-500 text-white' : 'bg-[#1d1d1f] text-white'
                 }`}>
@@ -1453,7 +1456,7 @@ export default function App() {
                 <div className="flex items-center gap-1.5 text-[#6e6e73]">
                   <Clock className="w-3.5 h-3.5 text-purple-600 flex-shrink-0 animate-pulse" />
                   <span>
-                    UI demo checks refresh in <strong className="text-[#1d1d1f] font-semibold">{countdownHours}h {countdownMinutes}m</strong>
+                    Free checks reset in <strong className="text-[#1d1d1f] font-semibold">{countdownHours}h {countdownMinutes}m</strong>
                   </span>
                 </div>
                 <span className="text-slate-300 hidden sm:inline">•</span>
@@ -1482,15 +1485,15 @@ export default function App() {
                       className="transform-gpu will-change-transform space-y-2.5 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-black/[0.05]"
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-black/[0.04] text-[10px] font-semibold text-[#86868b] uppercase tracking-wider">
-                        <span>Pattern Intelligence Radar</span>
-                        <span className="text-blue-600 animate-pulse">Discovering email patterns...</span>
+                        <span>Likely email formats</span>
+                        <span className="text-blue-600 animate-pulse">Finding likely formats...</span>
                       </div>
 
                       <div className="p-2.5 rounded-xl border bg-white border-black/[0.06] text-[#1d1d1f] shadow-2xs flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="text-base flex-shrink-0">🔍</span>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 1: Contact &amp; Domain Normalization</div>
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Checking company domain</div>
                             <div className="text-[11px] text-[#86868b] truncate">
                               Targeting {findFullName || 'contact'} @ {findDomain || 'domain'}
                             </div>
@@ -1505,14 +1508,14 @@ export default function App() {
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="text-base flex-shrink-0">⚙️</span>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: Pattern Discovery &amp; Format Match</div>
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Building likely formats</div>
                             <div className="text-[11px] text-[#86868b] truncate">
-                              Matching common company email formats
+                              Building likely formats for this name
                             </div>
                           </div>
                         </div>
                         <span className="flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/60 px-2 py-0.5 rounded-full flex-shrink-0 animate-pulse">
-                          <RefreshCw className="w-3 h-3 animate-spin" /> Matching...
+                          <RefreshCw className="w-3 h-3 animate-spin" /> Working...
                         </span>
                       </div>
                     </motion.div>
@@ -1522,18 +1525,35 @@ export default function App() {
                         classifyEmailDeliverability(emailResult);
                       const presentation = getFindEmailPresentation(emailResult);
                       const isPatternOnly = presentation.isPatternOnly;
+                      const candidatesList = Array.isArray(emailResult.candidates)
+                        ? emailResult.candidates
+                            .map((entry) =>
+                              typeof entry === 'string'
+                                ? { email: entry.trim(), pattern: '' }
+                                : {
+                                    email: typeof entry?.email === 'string' ? entry.email.trim() : '',
+                                    pattern: String(entry?.pattern || entry?.tag || entry?.type || '').trim(),
+                                  }
+                            )
+                            .filter((entry) => Boolean(entry.email))
+                        : [];
+                      const hasCandidate = Boolean(emailResult.email) || candidatesList.length > 0;
                       const isCatchAll =
                         emailResult.deliverability === 'catch_all' || isCatchAllNormalized;
-                      const isDeliverable = Boolean(
-                        emailResult.found && emailResult.email && !isCatchAllOrRisky
+                      const isDeliverable = !isPatternOnly && !isCatchAllOrRisky && Boolean(
+                        emailResult.found && emailResult.email
                       );
-                      const isUndeliverable = !isCatchAllOrRisky && !isDeliverable;
+                      const isUndeliverable =
+                        !isPatternOnly && !isCatchAllOrRisky && !isDeliverable && !emailResult.found && !hasCandidate;
 
                       const targetName = emailResult.fullName || findFullName;
                       const targetDomain = emailResult.domain || findDomain;
                       const topCandidate = isCatchAllOrRisky
                         ? extractSingleTopCandidate(emailResult, targetName, targetDomain)
-                        : { email: emailResult.email, pattern: emailResult.pattern };
+                        : {
+                            email: emailResult.email || candidatesList[0]?.email || '',
+                            pattern: emailResult.pattern || candidatesList[0]?.pattern || '',
+                          };
                       const candidateEmail = topCandidate.email;
                       const candidatePattern = topCandidate.pattern;
 
@@ -1569,18 +1589,13 @@ export default function App() {
                                 </span>
                               )}
                               {isDeliverable ? (
-                                <span
-                                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border shadow-2xs ${
-                                    isPatternOnly
-                                      ? 'bg-amber-50 border-amber-200/60 text-amber-800'
-                                      : 'bg-blue-50 border-blue-200/60 text-blue-700'
-                                  }`}
-                                >
-                                  <Sparkles
-                                    className={`w-3.5 h-3.5 flex-shrink-0 ${
-                                      isPatternOnly ? 'text-amber-600' : 'text-blue-500'
-                                    }`}
-                                  />
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border shadow-2xs bg-blue-50 border-blue-200/60 text-blue-700">
+                                  <Sparkles className="w-3.5 h-3.5 flex-shrink-0 text-blue-500" />
+                                  <span>{presentation.badgeLabel}</span>
+                                </span>
+                              ) : isPatternOnly ? (
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border shadow-2xs bg-amber-50 border-amber-200/60 text-amber-800">
+                                  <Sparkles className="w-3.5 h-3.5 flex-shrink-0 text-amber-600" />
                                   <span>{presentation.badgeLabel}</span>
                                 </span>
                               ) : isCatchAllOrRisky ? (
@@ -1588,17 +1603,87 @@ export default function App() {
                                   <AlertCircle className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
                                   <span>{presentation.badgeLabel}</span>
                                 </span>
-                              ) : (
+                              ) : !isPatternOnly ? (
                                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 border border-slate-200/70 text-slate-700 shadow-2xs">
                                   <X className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
                                   <span>{presentation.badgeLabel}</span>
                                 </span>
-                              )}
+                              ) : null}
                             </div>
                           </div>
 
+                          {/* 0. PATTERN-ONLY CANDIDATE LIST STATE */}
+                          {isPatternOnly && (
+                            candidatesList.length > 0 ? (
+                              <div className="bg-gradient-to-br from-amber-50/50 via-slate-50/70 to-white border border-amber-200/70 rounded-xl p-4 sm:p-4.5 shadow-xs space-y-3">
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 tracking-wider">
+                                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                                    <span>Likely email formats (not verified)</span>
+                                  </div>
+                                </div>
+                                <p className="text-xs text-slate-600">
+                                  {presentation.note || PATTERN_ONLY_NOTE}
+                                </p>
+                                <div className="space-y-2">
+                                  {candidatesList.map((candidate, idx) => (
+                                    <div
+                                      key={`${candidate.email}-${idx}`}
+                                      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 border ${
+                                        idx === 0
+                                          ? 'bg-white border-amber-300/80 shadow-xs'
+                                          : 'bg-white/80 border-slate-200/80'
+                                      }`}
+                                    >
+                                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                        <span className="font-mono text-sm sm:text-base font-semibold text-slate-900 break-all select-all">
+                                          {candidate.email}
+                                        </span>
+                                        {idx === 0 && (
+                                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-900 border border-amber-200/70">
+                                            Most common format
+                                          </span>
+                                        )}
+                                        {candidate.pattern && (
+                                          <span className="font-mono text-[11px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-medium border border-slate-200/80">
+                                            {candidate.pattern}
+                                          </span>
+                                        )}
+                                      </div>
+                                      {idx === 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCopyEmail(candidate.email)}
+                                          className="self-start sm:self-center inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-200/90 shadow-2xs transition-all active:scale-95 cursor-pointer flex-shrink-0"
+                                        >
+                                          {copiedEmail === candidate.email ? (
+                                            <>
+                                              <Check className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                                              <span className="text-emerald-700">Copied!</span>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <Copy className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+                                              <span>Copy Email</span>
+                                            </>
+                                          )}
+                                        </button>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="p-6 sm:p-7 rounded-xl bg-slate-50/90 border border-slate-200/80 text-center flex flex-col items-center justify-center">
+                                <p className="text-sm font-medium text-slate-700">
+                                  No common email format could be generated for this name.
+                                </p>
+                              </div>
+                            )
+                          )}
+
                           {/* 1. DELIVERABLE / FOUND STATE */}
-                          {isDeliverable && (
+                          {!isPatternOnly && isDeliverable && (
                             <div className="bg-gradient-to-br from-slate-50/90 via-blue-50/20 to-slate-50/40 border border-slate-200/80 rounded-xl p-4 sm:p-4.5 shadow-xs">
                               <div className="flex items-center justify-between gap-2 mb-1.5">
                                 <div
@@ -1651,7 +1736,7 @@ export default function App() {
                           )}
 
                           {/* 2. CATCH-ALL / RISKY STATE */}
-                          {isCatchAllOrRisky && (
+                          {!isPatternOnly && isCatchAllOrRisky && (
                             <div className="space-y-3">
                               {candidateEmail && (
                                 <div className="bg-gradient-to-br from-amber-50/70 via-slate-50/60 to-white border border-amber-200/70 rounded-xl p-4 shadow-xs">
@@ -1732,7 +1817,7 @@ export default function App() {
                           )}
 
                           {/* 3. UNDELIVERABLE / NOT FOUND STATE */}
-                          {isUndeliverable && (
+                          {!isPatternOnly && isUndeliverable && (
                             <div className="p-6 sm:p-7 rounded-xl bg-slate-50/90 border border-slate-200/80 text-center flex flex-col items-center justify-center">
                               <div className="w-11 h-11 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 mb-3">
                                 <X className="w-5 h-5 text-slate-500" />
@@ -1834,7 +1919,7 @@ export default function App() {
                       className="transform-gpu will-change-transform space-y-2.5 p-3.5 sm:p-4 rounded-2xl bg-slate-50/80 border border-black/[0.05]"
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-black/[0.04] text-[10px] font-semibold text-[#86868b] uppercase tracking-wider">
-                        <span>DNS &amp; MX Inspection Radar</span>
+                        <span>Domain email setup check</span>
                         <span className="text-purple-600 animate-pulse">Inspecting mail infrastructure...</span>
                       </div>
 
@@ -1845,7 +1930,7 @@ export default function App() {
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="text-base flex-shrink-0">🔍</span>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 1: Domain Format &amp; Hostname Validation</div>
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Domain format</div>
                             <div className="text-[11px] text-[#86868b] truncate">
                               Validating format for {cleanDomainDisplay}
                             </div>
@@ -1867,7 +1952,7 @@ export default function App() {
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="text-base flex-shrink-0">⚙️</span>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 2: DNS &amp; MX Server Resolution</div>
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Mail server lookup</div>
                             <div className="text-[11px] text-[#86868b] truncate">
                               Querying exchange servers for {cleanDomainDisplay}
                             </div>
@@ -1891,7 +1976,7 @@ export default function App() {
                         <div className="flex items-center gap-2.5 min-w-0">
                           <span className="text-base flex-shrink-0">🛡️</span>
                           <div className="min-w-0">
-                            <div className="font-semibold text-[#1d1d1f] text-xs">Step 3: SPF &amp; Provider Identification</div>
+                            <div className="font-semibold text-[#1d1d1f] text-xs">Email provider detection</div>
                             <div className="text-[11px] text-[#86868b] truncate">
                               Inspecting mail security records
                             </div>
@@ -2070,7 +2155,7 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   <Lock className="w-4 h-4 text-amber-600 flex-shrink-0" />
                   <span>
-                    UI demo limit reached. Claim your Lifetime Deal to unlock unlimited checks.
+                    Free check limit reached. Claim your Lifetime Deal to unlock unlimited checks.
                   </span>
                 </div>
                 <button 
@@ -2874,7 +2959,7 @@ export default function App() {
                   {isLimitGateModal && (
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/90 text-amber-900 text-xs font-semibold mb-3 shadow-2xs">
                       <Sparkles className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
-                      <span>⚡ UI Demo Limit Reached (5/5)</span>
+                      <span>⚡ Free Check Limit Reached (5/5)</span>
                     </div>
                   )}
 

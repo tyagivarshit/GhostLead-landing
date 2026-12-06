@@ -3,6 +3,22 @@ import { getApiBaseUrl } from './ltdReservation.js';
 import { WAVE_SCHEDULE } from './pricingPlans.js';
 
 /**
+ * Checks whether waitlist stats polling is enabled.
+ * Defaults to false when unset; only the exact string 'true' enables it.
+ *
+ * @param {Record<string, any>} [customEnv]
+ * @returns {boolean}
+ */
+export function isWaitlistStatsEnabled(customEnv) {
+  const env =
+    customEnv ||
+    (typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {}) ||
+    (typeof globalThis !== 'undefined' && globalThis.process && globalThis.process.env ? globalThis.process.env : {});
+
+  return env.VITE_WAITLIST_STATS_ENABLED === 'true';
+}
+
+/**
  * Parses and normalizes raw JSON data from GET /billing/waitlist-stats.
  * Supports snake_case and camelCase payloads.
  *

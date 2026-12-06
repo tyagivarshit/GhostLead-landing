@@ -25,13 +25,23 @@ export function classifyEmailDeliverability(result) {
     Boolean(result?.isRisky || result?.risky);
 
   const isCatchAllOrRisky = isCatchAll || isRisky;
-  const isDeliverable = Boolean(result?.found && result?.email && !isCatchAllOrRisky);
-  const isUndeliverable = !isCatchAllOrRisky && !isDeliverable;
+  const isPatternOnly =
+    String(result?.verification || '').trim().toLowerCase() === 'pattern_only';
+  const hasCandidate = Boolean(
+    result?.email ||
+      (Array.isArray(result?.candidates) && result.candidates.length > 0)
+  );
+  const isDeliverable = Boolean(
+    result?.found && result?.email && !isCatchAllOrRisky && !isPatternOnly
+  );
+  const isUndeliverable =
+    !isPatternOnly && !isCatchAllOrRisky && !isDeliverable && !result?.found && !hasCandidate;
 
   return {
     isCatchAll,
     isRisky,
     isCatchAllOrRisky,
+    isPatternOnly,
     isDeliverable,
     isUndeliverable,
   };
@@ -145,16 +155,21 @@ export function normalizeFindEmailResult(data, fallbackName = '', fallbackDomain
 
   const fullName = String(data.fullName || fallbackName || '').trim();
   const domain = String(data.domain || fallbackDomain || '').trim();
+  const isPatternOnly =
+    String(data.verification || '').trim().toLowerCase() === 'pattern_only';
   const { isCatchAll, isRisky, isCatchAllOrRisky } = classifyEmailDeliverability(data);
 
-  if (!isCatchAllOrRisky) {
+  if (!isCatchAllOrRisky || isPatternOnly) {
     const clean = {
       ...data,
       fullName,
       domain,
     };
-    if (Array.isArray(clean.candidates)) {
-      clean.candidates = clean.candidates.slice(0, 1);
+    if (Array.isArray(data.candidates)) {
+      clean.candidates = [...data.candidates];
+    }
+    if (Array.isArray(data.patternOrder)) {
+      clean.patternOrder = [...data.patternOrder];
     }
     return clean;
   }
@@ -207,7 +222,7 @@ export const SANDBOX_MESSAGES = {
   CHALLENGE_FAILED: 'Security check failed. Please try again.',
   SANDBOX_UNAVAILABLE: 'Sandbox is busy right now. Please try again in a few minutes.',
   QUOTA_EXCEEDED:
-    'You have used your 5 free checks for today. Come back tomorrow or sign up for full access.',
+    'You have used your 5 free checks in the last 24 hours. Come back later or sign up for full access.',
   RATE_LIMITED: 'Rate limit exceeded. Please wait a few moments before trying again.',
 };
 

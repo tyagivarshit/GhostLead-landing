@@ -15,6 +15,7 @@ import {
   getFindEmailPresentation,
   normalizeFindEmailResult,
 } from '../src/lib/findEmailResult.js';
+import { isWaitlistStatsEnabled } from '../src/lib/waitlistStats.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -486,7 +487,7 @@ describe('Sandbox Turnstile & Quota Integration', () => {
     );
     assert.equal(
       SANDBOX_MESSAGES.QUOTA_EXCEEDED,
-      'You have used your 5 free checks for today. Come back tomorrow or sign up for full access.'
+      'You have used your 5 free checks in the last 24 hours. Come back later or sign up for full access.'
     );
     assert.equal(
       SANDBOX_MESSAGES.UNAVAILABLE,
@@ -503,7 +504,7 @@ describe('Sandbox Turnstile & Quota Integration', () => {
     );
     assert.equal(
       findEmailResultContent.includes(
-        'You have used your 5 free checks for today. Come back tomorrow or sign up for full access.'
+        'You have used your 5 free checks in the last 24 hours. Come back later or sign up for full access.'
       ),
       true
     );
@@ -699,5 +700,162 @@ describe('Landing Page Feature Cards and Founder Scarcity Verification', () => {
     assert.equal(ltdBannerContent.includes(notice), true);
     assert.equal(appJsxContent.includes(notice), true);
     assert.equal(ltdBannerContent.includes('Lock Your Lifetime Founder Access for $0 Today'), true);
+  });
+});
+
+describe('Sandbox Pattern-Only Candidates, 24h Quota, Copy & Waitlist Flag', () => {
+  const appJsxContent = fs.readFileSync(appJsxPath, 'utf8');
+  const waitlistStatsPath = path.join(repoRoot, 'src', 'lib', 'waitlistStats.js');
+  const waitlistStatsContent = fs.readFileSync(waitlistStatsPath, 'utf8');
+  const envExamplePath = path.join(repoRoot, '.env.example');
+  const envExampleContent = fs.readFileSync(envExamplePath, 'utf8');
+
+  it('normalizeFindEmailResult keeps all 6 candidates and patternOrder for a pattern_only response', () => {
+    const serverPayload = {
+      ok: true,
+      domain: 'stripe.com',
+      fullName: 'Patrick Collison',
+      verification: 'pattern_only',
+      patternOrder: ['first.last', 'first', 'flast', 'firstlast', 'first_last', 'f.last'],
+      candidates: [
+        { email: 'patrick.collison@stripe.com', pattern: 'first.last' },
+        { email: 'patrick@stripe.com', pattern: 'first' },
+        { email: 'pcollison@stripe.com', pattern: 'flast' },
+        { email: 'patrickcollison@stripe.com', pattern: 'firstlast' },
+        { email: 'patrick_collison@stripe.com', pattern: 'first_last' },
+        { email: 'p.collison@stripe.com', pattern: 'f.last' },
+      ],
+    };
+
+    const normalized = normalizeFindEmailResult(serverPayload, 'Patrick Collison', 'stripe.com');
+    assert.equal(normalized.candidates.length, 6);
+    assert.deepEqual(normalized.candidates, serverPayload.candidates);
+    assert.deepEqual(normalized.patternOrder, serverPayload.patternOrder);
+    assert.equal(normalized.fullName, 'Patrick Collison');
+    assert.equal(normalized.domain, 'stripe.com');
+  });
+
+  it('pattern_only response with candidates gates out Not found / Undeliverable and presents candidate section', () => {
+    const patternOnlyWithCandidates = normalizeFindEmailResult({
+      ok: true,
+      domain: 'stripe.com',
+      fullName: 'Patrick Collison',
+      verification: 'pattern_only',
+      patternOrder: ['first.last', 'first'],
+      candidates: [
+        { email: 'patrick.collison@stripe.com', pattern: 'first.last' },
+        { email: 'patrick@stripe.com', pattern: 'first' },
+      ],
+    });
+
+    const deliverability = classifyEmailDeliverability(patternOnlyWithCandidates);
+    assert.equal(deliverability.isPatternOnly, true);
+    assert.equal(deliverability.isDeliverable, false);
+    assert.equal(deliverability.isUndeliverable, false);
+
+    const presentation = getFindEmailPresentation(patternOnlyWithCandidates);
+    assert.equal(presentation.isPatternOnly, true);
+    assert.equal(presentation.note, PATTERN_ONLY_NOTE);
+
+    assert.equal(appJsxContent.includes('!isPatternOnly && isUndeliverable'), true);
+    assert.equal(
+      appJsxContent.includes(
+        '!isPatternOnly && !isCatchAllOrRisky && !isDeliverable && !emailResult.found && !hasCandidate'
+      ),
+      true
+    );
+    assert.equal(appJsxContent.includes('Likely email formats (not verified)'), true);
+    assert.equal(appJsxContent.includes('Most common format'), true);
+    assert.equal(appJsxContent.includes('PATTERN_ONLY_NOTE'), true);
+  });
+
+  it('pattern_only response with empty candidates renders honest empty message instead of Not found / Undeliverable', () => {
+    const emptyPatternOnly = normalizeFindEmailResult({
+      ok: true,
+      domain: 'stripe.com',
+      fullName: 'Patrick Collison',
+      verification: 'pattern_only',
+      patternOrder: [],
+      candidates: [],
+    });
+
+    const deliverability = classifyEmailDeliverability(emptyPatternOnly);
+    assert.equal(deliverability.isPatternOnly, true);
+    assert.equal(deliverability.isUndeliverable, false);
+
+    assert.equal(
+      appJsxContent.includes('No common email format could be generated for this name.'),
+      true
+    );
+  });
+
+  it('sandbox section copy removes forbidden jargon and uses plain updated labels', () => {
+    const sandboxStart = appJsxContent.indexOf('/* Console Header */');
+    const sandboxEnd = appJsxContent.indexOf('5. FEATURES SECTION');
+    assert.notEqual(sandboxStart, -1, 'Sandbox section start marker must exist');
+    assert.notEqual(sandboxEnd, -1, 'Features section end marker must exist');
+    const sandboxSection = appJsxContent.slice(sandboxStart, sandboxEnd);
+
+    const requiredCopy = [
+      'Find likely email formats for any company',
+      'Free checks left:',
+      'Free checks reset in',
+      'Likely email formats',
+      'Finding likely formats...',
+      'Checking company domain',
+      'Building likely formats',
+      'Building likely formats for this name',
+      'Working...',
+      'Domain email setup check',
+      'Domain format',
+      'Mail server lookup',
+      'Email provider detection',
+    ];
+    for (const text of requiredCopy) {
+      assert.equal(sandboxSection.includes(text), true, `Sandbox must include "${text}"`);
+    }
+
+    const forbiddenJargon = [
+      'Radar',
+      'Step 1',
+      'Step 2',
+      'Step 3',
+      'Pattern Intelligence',
+      'UI Demo',
+      'UI demo',
+      'Discovering',
+      'Matching...',
+      'today',
+      'tomorrow',
+    ];
+    for (const term of forbiddenJargon) {
+      assert.equal(sandboxSection.includes(term), false, `Sandbox must not include "${term}"`);
+    }
+
+    assert.equal(SANDBOX_MESSAGES.QUOTA_EXCEEDED.toLowerCase().includes('today'), false);
+    assert.equal(SANDBOX_MESSAGES.QUOTA_EXCEEDED.toLowerCase().includes('tomorrow'), false);
+  });
+
+  it('SANDBOX_WINDOW_MS equals 24 hours and replaces SIX_HOURS_MS', () => {
+    assert.equal(appJsxContent.includes('SIX_HOURS_MS'), false);
+    const match = appJsxContent.match(/const\s+SANDBOX_WINDOW_MS\s*=\s*([^;]+);/);
+    assert.ok(match, 'SANDBOX_WINDOW_MS must be defined in App.jsx');
+    const twentyFourHoursMs = 24 * 60 * 60 * 1000;
+    assert.equal(match[1].trim(), '24 * 60 * 60 * 1000');
+    assert.equal(twentyFourHoursMs, 86400000);
+  });
+
+  it('waitlist stats are not fetched when VITE_WAITLIST_STATS_ENABLED is unset or not exact "true"', () => {
+    assert.equal(isWaitlistStatsEnabled({}), false);
+    assert.equal(isWaitlistStatsEnabled({ VITE_WAITLIST_STATS_ENABLED: '' }), false);
+    assert.equal(isWaitlistStatsEnabled({ VITE_WAITLIST_STATS_ENABLED: 'false' }), false);
+    assert.equal(isWaitlistStatsEnabled({ VITE_WAITLIST_STATS_ENABLED: 'TRUE' }), false);
+    assert.equal(isWaitlistStatsEnabled({ VITE_WAITLIST_STATS_ENABLED: '1' }), false);
+    assert.equal(isWaitlistStatsEnabled({ VITE_WAITLIST_STATS_ENABLED: 'true' }), true);
+
+    assert.equal(appJsxContent.includes('const waitlistStatsEnabled = isWaitlistStatsEnabled();'), true);
+    assert.equal(appJsxContent.includes('isEnabled: waitlistStatsEnabled'), true);
+    assert.equal(waitlistStatsContent.includes('if (!isEnabled) {'), true);
+    assert.equal(envExampleContent.includes('VITE_WAITLIST_STATS_ENABLED=false'), true);
   });
 });
