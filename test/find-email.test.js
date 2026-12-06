@@ -765,8 +765,53 @@ describe('Sandbox Pattern-Only Candidates, 24h Quota, Copy & Waitlist Flag', () 
       true
     );
     assert.equal(appJsxContent.includes('Likely email formats (not verified)'), true);
-    assert.equal(appJsxContent.includes('Most common format'), true);
+    assert.equal(appJsxContent.includes('Suggested Corporate Format'), true);
+    assert.equal(appJsxContent.includes('Most common format'), false);
     assert.equal(appJsxContent.includes('PATTERN_ONLY_NOTE'), true);
+
+    const patternOnlyStart = appJsxContent.indexOf('{/* 0. PATTERN-ONLY CANDIDATE LIST STATE */}');
+    const patternOnlyEnd = appJsxContent.indexOf('{/* 1. DELIVERABLE / FOUND STATE */}');
+    assert.notEqual(patternOnlyStart, -1, 'Pattern-only block start marker must exist');
+    assert.notEqual(patternOnlyEnd, -1, 'Pattern-only block end marker must exist');
+    const patternOnlyBlock = appJsxContent.slice(patternOnlyStart, patternOnlyEnd);
+
+    // Primary candidate row only (no plain-text candidatesList.map)
+    assert.equal(patternOnlyBlock.includes('candidatesList[0].email'), true);
+    assert.equal(patternOnlyBlock.includes('handleCopyEmail(candidatesList[0].email)'), true);
+    assert.equal(patternOnlyBlock.includes('candidatesList.map'), false);
+    assert.equal(patternOnlyBlock.includes('candidate.email'), false);
+
+    // Locked/blurred preview for remaining candidates (candidatesList.slice(1))
+    assert.equal(patternOnlyBlock.includes('candidatesList.length > 1'), true);
+    assert.equal(patternOnlyBlock.includes('candidatesList.slice(1)'), true);
+    assert.equal(patternOnlyBlock.includes('select-none'), true);
+    assert.equal(patternOnlyBlock.includes('blur-[4px]'), true);
+    assert.equal(patternOnlyBlock.includes('aria-hidden="true"'), true);
+    assert.equal(patternOnlyBlock.includes('••••••@${targetDomain}'), true);
+
+    // CTA button wired to openModal('Pro')
+    assert.match(
+      patternOnlyBlock,
+      /onClick=\{\(\)\s*=>\s*openModal\('Pro'\)\}[\s\S]{0,500}?Verify Exact Inbox in GhostLead \(\$0\) →/
+    );
+
+    // New badge/locked-preview/CTA copy avoids forbidden deliverability words
+    const lockedSectionStart = patternOnlyBlock.indexOf('Suggested Corporate Format');
+    const lockedSectionText = patternOnlyBlock.slice(lockedSectionStart);
+    for (const forbidden of [
+      'deliverable',
+      'undeliverable',
+      'bounce',
+      'mailbox',
+      'verified',
+      'Verified',
+    ]) {
+      assert.equal(
+        lockedSectionText.includes(forbidden),
+        false,
+        `Pattern-only primary/locked UI copy must not contain "${forbidden}"`
+      );
+    }
   });
 
   it('pattern_only response with empty candidates renders honest empty message instead of Not found / Undeliverable', () => {
