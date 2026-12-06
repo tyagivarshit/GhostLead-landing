@@ -25,8 +25,8 @@ export function classifyEmailDeliverability(result) {
     Boolean(result?.isRisky || result?.risky);
 
   const isCatchAllOrRisky = isCatchAll || isRisky;
-  const isPatternOnly =
-    String(result?.verification || '').trim().toLowerCase() === 'pattern_only';
+  const verification = String(result?.verification || '').trim().toLowerCase();
+  const isPatternOnly = verification === 'pattern_only';
   const hasCandidate = Boolean(
     result?.email ||
       (Array.isArray(result?.candidates) && result.candidates.length > 0)
@@ -34,6 +34,7 @@ export function classifyEmailDeliverability(result) {
   const isDeliverable = Boolean(
     result?.found && result?.email && !isCatchAllOrRisky && !isPatternOnly
   );
+  const isLiveVerified = Boolean(isDeliverable && verification === 'smtp_live');
   const isUndeliverable =
     !isPatternOnly && !isCatchAllOrRisky && !isDeliverable && !result?.found && !hasCandidate;
 
@@ -43,6 +44,7 @@ export function classifyEmailDeliverability(result) {
     isCatchAllOrRisky,
     isPatternOnly,
     isDeliverable,
+    isLiveVerified,
     isUndeliverable,
   };
 }
@@ -165,6 +167,19 @@ export function normalizeFindEmailResult(data, fallbackName = '', fallbackDomain
       fullName,
       domain,
     };
+    if (
+      !isPatternOnly &&
+      String(data.deliverability || '').trim().toLowerCase() === 'undeliverable'
+    ) {
+      clean.found = false;
+      clean.email = null;
+      clean.pattern = null;
+      clean.candidates = [];
+      if (Array.isArray(data.patternOrder)) {
+        clean.patternOrder = [...data.patternOrder];
+      }
+      return clean;
+    }
     if (Array.isArray(data.candidates)) {
       clean.candidates = [...data.candidates];
     }
@@ -413,6 +428,7 @@ export function getFindEmailPresentation(result) {
   if (isPatternOnly) {
     return {
       isPatternOnly: true,
+      isLiveVerified: false,
       badgeLabel: PATTERN_ONLY_LABEL,
       sectionLabel: PATTERN_ONLY_LABEL,
       note: PATTERN_ONLY_NOTE,
@@ -422,11 +438,25 @@ export function getFindEmailPresentation(result) {
     };
   }
 
-  const { isCatchAllOrRisky, isDeliverable } = classifyEmailDeliverability(result);
+  const { isCatchAllOrRisky, isDeliverable, isLiveVerified } =
+    classifyEmailDeliverability(result);
+
+  if (isDeliverable && isLiveVerified) {
+    return {
+      isPatternOnly: false,
+      isLiveVerified: true,
+      badgeLabel: 'Live Verified',
+      sectionLabel: 'Verified Business Email',
+      note: '',
+      footerHeadline: 'Mailbox confirmed active via live mail-server check.',
+      footerBody: 'Export verified leads directly inside the GhostLead Dashboard & Chrome Extension.',
+    };
+  }
 
   if (isDeliverable) {
     return {
       isPatternOnly: false,
+      isLiveVerified: false,
       badgeLabel: 'Candidate Pattern',
       sectionLabel: 'Suggested Email Pattern',
       note: '',
@@ -438,6 +468,7 @@ export function getFindEmailPresentation(result) {
   if (isCatchAllOrRisky) {
     return {
       isPatternOnly: false,
+      isLiveVerified: false,
       badgeLabel: 'Catch-All / Risky',
       sectionLabel: 'Top Candidate Email',
       note: '',
@@ -449,6 +480,7 @@ export function getFindEmailPresentation(result) {
 
   return {
     isPatternOnly: false,
+    isLiveVerified: false,
     badgeLabel: 'Not found / Undeliverable',
     sectionLabel: 'Not found / Undeliverable',
     note: '',

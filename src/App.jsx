@@ -1589,8 +1589,18 @@ export default function App() {
                                 </span>
                               )}
                               {isDeliverable ? (
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border shadow-2xs bg-blue-50 border-blue-200/60 text-blue-700">
-                                  <Sparkles className="w-3.5 h-3.5 flex-shrink-0 text-blue-500" />
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border shadow-2xs ${
+                                    presentation.isLiveVerified
+                                      ? 'bg-emerald-50 border-emerald-200/70 text-emerald-700'
+                                      : 'bg-blue-50 border-blue-200/60 text-blue-700'
+                                  }`}
+                                >
+                                  {presentation.isLiveVerified ? (
+                                    <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-emerald-600" />
+                                  ) : (
+                                    <Sparkles className="w-3.5 h-3.5 flex-shrink-0 text-blue-500" />
+                                  )}
                                   <span>{presentation.badgeLabel}</span>
                                 </span>
                               ) : isPatternOnly ? (
@@ -1708,22 +1718,34 @@ export default function App() {
 
                           {/* 1. DELIVERABLE / FOUND STATE */}
                           {!isPatternOnly && isDeliverable && (
-                            <div className="bg-gradient-to-br from-slate-50/90 via-blue-50/20 to-slate-50/40 border border-slate-200/80 rounded-xl p-4 sm:p-4.5 shadow-xs">
+                            <div
+                              className={`rounded-xl p-4 sm:p-4.5 shadow-xs border ${
+                                presentation.isLiveVerified
+                                  ? 'bg-gradient-to-br from-emerald-50/70 via-slate-50/50 to-white border-emerald-200/70'
+                                  : 'bg-gradient-to-br from-slate-50/90 via-blue-50/20 to-slate-50/40 border-slate-200/80'
+                              }`}
+                            >
                               <div className="flex items-center justify-between gap-2 mb-1.5">
                                 <div
-                                  className={`flex items-center gap-1.5 text-[11px] font-semibold tracking-wider ${
-                                    isPatternOnly ? 'text-amber-800' : 'text-blue-700 uppercase'
+                                  className={`flex items-center gap-1.5 text-[11px] font-semibold tracking-wider uppercase ${
+                                    presentation.isLiveVerified ? 'text-emerald-700' : 'text-blue-700'
                                   }`}
                                 >
-                                  <Sparkles
-                                    className={`w-3.5 h-3.5 ${
-                                      isPatternOnly ? 'text-amber-600' : 'text-blue-600'
-                                    }`}
-                                  />
+                                  {presentation.isLiveVerified ? (
+                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                  ) : (
+                                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+                                  )}
                                   <span>{presentation.sectionLabel}</span>
                                 </div>
                                 {emailResult.pattern && (
-                                  <span className="font-mono text-[11px] bg-blue-100/80 text-blue-800 px-2.5 py-0.5 rounded-full font-semibold border border-blue-200/60 shadow-2xs">
+                                  <span
+                                    className={`font-mono text-[11px] px-2.5 py-0.5 rounded-full font-semibold border shadow-2xs ${
+                                      presentation.isLiveVerified
+                                        ? 'bg-emerald-100/80 text-emerald-800 border-emerald-200/60'
+                                        : 'bg-blue-100/80 text-blue-800 border-blue-200/60'
+                                    }`}
+                                  >
                                     Pattern: {emailResult.pattern}
                                   </span>
                                 )}

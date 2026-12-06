@@ -904,3 +904,155 @@ describe('Sandbox Pattern-Only Candidates, 24h Quota, Copy & Waitlist Flag', () 
     assert.equal(envExampleContent.includes('VITE_WAITLIST_STATS_ENABLED=false'), true);
   });
 });
+
+describe('Option 2 Live SMTP Presentation & Normalization', () => {
+  const appJsxContent = fs.readFileSync(appJsxPath, 'utf8');
+
+  it('smtp_live verified hit returns Live Verified emerald presentation while preserving pattern_only guarantees', () => {
+    const verifiedPayload = normalizeFindEmailResult(
+      {
+        ok: true,
+        found: true,
+        email: 'patrick@stripe.com',
+        pattern: 'first',
+        deliverability: 'deliverable',
+        status: 'verified',
+        verification: 'smtp_live',
+        domain: 'stripe.com',
+        fullName: 'Patrick Collison',
+        candidates: [{ email: 'patrick@stripe.com', pattern: 'first' }],
+        patternOrder: ['first.last', 'first'],
+      },
+      'Patrick Collison',
+      'stripe.com'
+    );
+
+    const state = classifyEmailDeliverability(verifiedPayload);
+    assert.equal(state.isDeliverable, true);
+    assert.equal(state.isLiveVerified, true);
+    assert.equal(state.isPatternOnly, false);
+    assert.equal(state.isCatchAllOrRisky, false);
+    assert.equal(state.isUndeliverable, false);
+
+    const presentation = getFindEmailPresentation(verifiedPayload);
+    assert.equal(presentation.isPatternOnly, false);
+    assert.equal(presentation.isLiveVerified, true);
+    assert.equal(presentation.badgeLabel, 'Live Verified');
+    assert.equal(presentation.sectionLabel, 'Verified Business Email');
+    assert.equal(
+      presentation.footerHeadline,
+      'Mailbox confirmed active via live mail-server check.'
+    );
+    assert.equal(
+      presentation.footerBody,
+      'Export verified leads directly inside the GhostLead Dashboard & Chrome Extension.'
+    );
+
+    assert.equal(appJsxContent.includes('presentation.isLiveVerified'), true);
+    assert.equal(appJsxContent.includes('bg-emerald-50 border-emerald-200/70 text-emerald-700'), true);
+  });
+
+  it('smtp_live catch-all caps candidates to single top candidate without enumerating patterns', () => {
+    const catchAllPayload = normalizeFindEmailResult(
+      {
+        ok: true,
+        found: false,
+        email: 'patrick.collison@stripe.com',
+        pattern: 'first.last',
+        deliverability: 'catch_all',
+        isCatchAll: true,
+        verification: 'smtp_live',
+        domain: 'stripe.com',
+        fullName: 'Patrick Collison',
+        candidates: [
+          { email: 'patrick.collison@stripe.com', pattern: 'first.last' },
+          { email: 'patrick@stripe.com', pattern: 'first' },
+        ],
+        patternOrder: ['first.last', 'first'],
+      },
+      'Patrick Collison',
+      'stripe.com'
+    );
+
+    const state = classifyEmailDeliverability(catchAllPayload);
+    assert.equal(state.isCatchAll, true);
+    assert.equal(state.isCatchAllOrRisky, true);
+    assert.equal(state.isLiveVerified, false);
+    assert.equal(state.isDeliverable, false);
+    assert.equal(catchAllPayload.candidates.length, 1);
+    assert.equal(catchAllPayload.email, 'patrick.collison@stripe.com');
+
+    const presentation = getFindEmailPresentation(catchAllPayload);
+    assert.equal(presentation.isLiveVerified, false);
+    assert.equal(presentation.badgeLabel, 'Catch-All / Risky');
+  });
+
+  it('smtp_live undeliverable maps cleanly to isUndeliverable and strips any stray candidates', () => {
+    const undeliverablePayload = normalizeFindEmailResult(
+      {
+        ok: true,
+        found: false,
+        email: null,
+        pattern: null,
+        deliverability: 'undeliverable',
+        status: 'undeliverable',
+        verification: 'smtp_live',
+        domain: 'dead-company.com',
+        fullName: 'Patrick Collison',
+        candidates: [{ email: 'stray@dead-company.com', pattern: 'first' }],
+        patternOrder: ['first.last', 'first'],
+      },
+      'Patrick Collison',
+      'dead-company.com'
+    );
+
+    assert.deepEqual(undeliverablePayload.candidates, []);
+    assert.equal(undeliverablePayload.email, null);
+    assert.equal(undeliverablePayload.found, false);
+
+    const state = classifyEmailDeliverability(undeliverablePayload);
+    assert.equal(state.isUndeliverable, true);
+    assert.equal(state.isDeliverable, false);
+    assert.equal(state.isLiveVerified, false);
+    assert.equal(state.isPatternOnly, false);
+
+    const presentation = getFindEmailPresentation(undeliverablePayload);
+    assert.equal(presentation.badgeLabel, 'Not found / Undeliverable');
+  });
+
+  it('pattern_only fallback (capacity, inconclusive, mx_unavailable) keeps Option 1 unverified labels and zero verified claims', () => {
+    for (const reason of ['capacity', 'inconclusive', 'mx_unavailable']) {
+      const fallback = normalizeFindEmailResult(
+        {
+          ok: true,
+          domain: 'stripe.com',
+          fullName: 'Patrick Collison',
+          verification: 'pattern_only',
+          reason,
+          candidates: [
+            { email: 'patrick.collison@stripe.com', pattern: 'first.last' },
+            { email: 'patrick@stripe.com', pattern: 'first' },
+          ],
+          patternOrder: ['first.last', 'first'],
+        },
+        'Patrick Collison',
+        'stripe.com'
+      );
+
+      const state = classifyEmailDeliverability(fallback);
+      assert.equal(state.isPatternOnly, true);
+      assert.equal(state.isLiveVerified, false);
+      assert.equal(state.isDeliverable, false);
+
+      const presentation = getFindEmailPresentation(fallback);
+      assert.equal(presentation.isPatternOnly, true);
+      assert.equal(presentation.isLiveVerified, false);
+      assert.equal(presentation.badgeLabel, PATTERN_ONLY_LABEL);
+      assert.equal(presentation.footerHeadline, 'Pattern suggestion only.');
+      const text = `${presentation.badgeLabel} ${presentation.sectionLabel} ${presentation.footerHeadline} ${presentation.footerBody}`;
+      assert.equal(text.includes('Verified'), false);
+      assert.equal(text.includes('deliverable'), false);
+      assert.equal(text.includes('mailbox'), false);
+    }
+  });
+});
