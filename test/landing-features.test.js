@@ -9,6 +9,9 @@ const __dirname = path.dirname(__filename);
 const repoRoot = path.resolve(__dirname, '..');
 const appJsxPath = path.join(repoRoot, 'src', 'App.jsx');
 const ltdBannerPath = path.join(repoRoot, 'src', 'components', 'LtdBanner.jsx');
+const prebookingReferralPath = path.join(repoRoot, 'src', 'components', 'PrebookingReferralSection.jsx');
+const pricingPath = path.join(repoRoot, 'src', 'components', 'Pricing.jsx');
+const timelineNotePath = path.join(repoRoot, 'src', 'components', 'PrebookingTimelineNote.jsx');
 
 describe('Landing Page - Feature Cards and Founder Scarcity Requirements', () => {
   const appJsxContent = fs.readFileSync(appJsxPath, 'utf8');
@@ -210,8 +213,26 @@ describe('Landing Page - Feature Cards and Founder Scarcity Requirements', () =>
     );
   });
 
+  it('Pre-booking timeline note renders factual onboarding dates without promotional buttons', () => {
+    const timelineNoteContent = fs.readFileSync(timelineNotePath, 'utf8');
+    const prebookingReferralContent = fs.readFileSync(prebookingReferralPath, 'utf8');
+    const pricingContent = fs.readFileSync(pricingPath, 'utf8');
+
+    assert.equal(timelineNoteContent.includes('December 21, 2026'), true);
+    assert.equal(timelineNoteContent.includes('December 20, 2026'), true);
+    assert.equal(timelineNoteContent.includes('24-hour early window'), true);
+    assert.equal(timelineNoteContent.includes('private access link will be sent by email'), true);
+    assert.equal(timelineNoteContent.includes('<button'), false);
+    assert.equal(timelineNoteContent.includes('<a '), false);
+
+    assert.equal(appJsxContent.includes('<PrebookingTimelineNote'), true);
+    assert.equal(prebookingReferralContent.includes('<PrebookingTimelineNote'), true);
+    assert.equal(ltdBannerContent.includes('<PrebookingTimelineNote'), true);
+    assert.equal(pricingContent.includes('<PrebookingTimelineNote'), true);
+  });
+
   it('Source-guard compliance on modified files', () => {
-    const filesToCheck = [appJsxPath, ltdBannerPath];
+    const filesToCheck = [appJsxPath, ltdBannerPath, prebookingReferralPath, pricingPath, timelineNotePath];
     const forbiddenTokens = [
       ['console', '.'].join(''),
       ['local', 'Storage'].join(''),

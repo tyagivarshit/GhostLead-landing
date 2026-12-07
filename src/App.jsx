@@ -44,6 +44,7 @@ import Faq from './components/Faq';
 import { AgencyPage } from './components/AgencyPage';
 import { PilotModal } from './components/PilotModal';
 import { PrebookingReferralSection } from './components/PrebookingReferralSection';
+import { PrebookingTimelineNote } from './components/PrebookingTimelineNote';
 import {
   appendAttributionParams,
   isSignupHref,
@@ -3200,6 +3201,7 @@ export default function App() {
                     <span>•</span>
                     <span>Private invite sent before public drop</span>
                   </div>
+                  <PrebookingTimelineNote className="mt-2.5 text-[11px] text-slate-500 text-center leading-relaxed" />
                 </>
               ) : isLtdReserveEnabled() ? (
                 /* Instant Confirmation Screen (LTD Reserve - behind flag) */
@@ -3224,6 +3226,8 @@ export default function App() {
                   <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
                     {CONFIRMATION_MESSAGE}
                   </p>
+
+                  <PrebookingTimelineNote className="mt-2 text-xs text-slate-500 leading-relaxed max-w-sm mx-auto" />
 
                   <div className="mt-3 p-3 sm:p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left text-slate-700 space-y-1.5">
                     <div className="flex justify-between">
@@ -3358,9 +3362,7 @@ export default function App() {
                       Good news! This email is already on the early-bird waitlist. We have verified your spot and refreshed your priority token.
                     </p>
                   ) : (
-                    <p className="mt-1 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-sm mx-auto">
-                      We will notify you 2 hours prior to public launch to lock your early-bird rate.
-                    </p>
+                    <PrebookingTimelineNote className="mt-1 text-xs sm:text-sm text-slate-500 leading-relaxed max-w-sm mx-auto" />
                   )}
 
                   <div className="mt-3 p-3 sm:p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left text-slate-700 space-y-1.5">

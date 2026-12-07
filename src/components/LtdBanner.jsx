@@ -1,3 +1,5 @@
+import { PrebookingTimelineNote } from './PrebookingTimelineNote';
+
 export default function LtdBanner({ onOpenModal, isLtdEnabled = false, stats = null, waveMetrics = null, description = null }) {
   const hasValidNumbers =
     isLtdEnabled &&
@@ -85,6 +87,8 @@ export default function LtdBanner({ onOpenModal, isLtdEnabled = false, stats = n
               ✓ 72-Hour Purchase Window
             </span>
           </div>
+
+          <PrebookingTimelineNote className="text-xs text-slate-400 max-w-xl mx-auto leading-relaxed pt-1" />
         </div>
       </div>
     </section>

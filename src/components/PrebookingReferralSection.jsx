@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Gift, Share2, Sparkles, Copy, Check, ArrowRight, Tag } from 'lucide-react';
+import { PrebookingTimelineNote } from './PrebookingTimelineNote';
 import {
   copyTextToClipboard,
   normalizeReferralCode,
@@ -174,6 +175,7 @@ export function PrebookingReferralSection({
               <p className="text-[11px] text-slate-500 text-center leading-relaxed">
                 Rewards unlock automatically once the referred user purchases or activates an LTD.
               </p>
+              <PrebookingTimelineNote className="text-[11px] text-slate-500 text-center leading-relaxed pt-2 border-t border-slate-100" />
             </div>
           </div>
         </div>

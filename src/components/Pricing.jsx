@@ -1,6 +1,7 @@
 import { Check, Sparkles, ShieldCheck } from 'lucide-react';
 import { getPricingPlans } from '../lib/pricingPlans';
 import { getTierWavePrice } from '../lib/waitlistStats';
+import { PrebookingTimelineNote } from './PrebookingTimelineNote';
 
 /**
  * Dynamic Pricing Cards Component displaying Non-Expiring LTD Token Stack with Wave-based price escalation.
@@ -479,6 +480,7 @@ export function Pricing({ totalCount = 0, onSelectPlan, onOpenModal, isLtdEnable
       <p className="text-center text-sm text-slate-500 mt-6">
         $0 due today to lock slot • Non-expiring lifetime balance
       </p>
+      <PrebookingTimelineNote className="text-center text-xs text-slate-500 mt-2 max-w-2xl mx-auto leading-relaxed" />
     </div>
   );
 }
