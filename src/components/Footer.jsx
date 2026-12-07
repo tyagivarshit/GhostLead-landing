@@ -190,7 +190,7 @@ export function Footer({ currentView = 'home', onNavigate }) {
                 </svg>
               </a>
               <a
-                href="https://www.linkedin.com/company/ghostlead"
+                href="https://www.linkedin.com/in/varshit-tyagi-43114444a/"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Follow GhostLead on LinkedIn"
