@@ -200,6 +200,7 @@ export function LegalPolicyView() {
               <li><strong className="text-[#1d1d1f]">Account Information:</strong> Name, work email address, and authentication credentials provided during sign-up.</li>
               <li><strong className="text-[#1d1d1f]">Billing Records:</strong> Transaction identifiers, plan tier records, and payment confirmation metadata processed by certified payment gateways.</li>
               <li><strong className="text-[#1d1d1f]">Operational Telemetry:</strong> Aggregate verification volumes, token balances, and system health counters necessary to deliver platform stability.</li>
+              <li><strong className="text-[#1d1d1f]">Browser Extension Data (User-Initiated):</strong> When you explicitly trigger a capture in the GhostLead Chrome Extension, we process visible public business contact details from the active profile page (full name, job title, company name, company slug, and profile URL) to save to your workspace. If you optionally enable the Company Website Lookup feature, the extension fetches the corresponding public company about page using your active browser session solely to extract and transmit the company&apos;s public website domain hostname (full page HTML is never stored or transmitted). We also generate and store a random device identifier (<code className="font-mono text-[13px] bg-black/[0.04] px-1 py-0.5 rounded">deviceId</code>) locally to manage active account sessions.</li>
             </ul>
           </div>
 
@@ -216,6 +217,7 @@ export function LegalPolicyView() {
               <li>Managing account token balances, plan tiers, and concurrency limits.</li>
               <li>Delivering operational communications, system notices, and support assistance.</li>
               <li>Preventing unauthorized abuse, fraudulent activity, and service interruptions.</li>
+              <li>Storing and organizing user-captured business contacts and resolving public company website domains within your GhostLead workspace.</li>
             </ul>
           </div>
 
