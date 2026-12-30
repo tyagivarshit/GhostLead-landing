@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, Clock, BookOpen, Calendar, Sparkles } from 'lucide-react';
+import { ArrowRight, Clock, Calendar, Sparkles } from 'lucide-react';
 import {
   BLOG_CATEGORY_FILTERS,
   CATEGORY_STYLES,
@@ -84,42 +84,25 @@ export function BlogIndexPage({ onOpenPost }) {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#F8FAFC] text-[#0F172A] relative overflow-hidden">
-      {/* Subtle architectural grid & soft royal-blue light wash */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(ellipse_at_top,_rgba(37,99,235,0.08),_transparent_70%)]"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, #0F172A 1px, transparent 1px), linear-gradient(to bottom, #0F172A 1px, transparent 1px)',
-          backgroundSize: '48px 48px',
-        }}
-        aria-hidden="true"
-      />
-
-      <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24">
-        {/* Editorial Hero Header */}
-        <header className="max-w-3xl pt-4 pb-10 sm:pb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[#2563EB] text-xs font-mono uppercase tracking-[0.12em] mb-6 shadow-2xs">
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>GhostLead Engineering Publication</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0F172A] leading-[1.12]">
-            GhostLead Insights: Email Deliverability, SMTP Engineering &amp; B2B Growth
+    <div className="min-h-screen w-full text-[#0F172A]">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24">
+        {/* Hero Header */}
+        <header className="text-center max-w-3xl mx-auto pt-4 sm:pt-6 pb-8">
+          <h1 className="text-3xl sm:text-[clamp(1.75rem,3.8vw,2.5rem)] font-extrabold tracking-tight text-[#0F172A] leading-[1.15]">
+            GhostLead Insights.
+            <span className="block mt-1 sm:mt-2 text-[#475569] font-medium">
+              Email deliverability &amp; SMTP engineering.
+            </span>
           </h1>
 
-          <p className="mt-5 text-base sm:text-lg text-[#475569] leading-relaxed max-w-2xl">
-            Production playbooks on mailbox verification, SPF/DKIM/DMARC architecture, catch-all detection, and zero-bounce outbound infrastructure.
+          <p className="mt-4 sm:mt-5 text-base sm:text-lg text-[#475569] leading-relaxed max-w-2xl mx-auto">
+            Practical guides on mailbox verification, SPF/DKIM/DMARC, catch-all detection, and keeping sending domains healthy.
           </p>
         </header>
 
         {/* Category Filter Pills */}
         <div
-          className="flex flex-wrap items-center gap-2 pb-10 border-b border-[#E2E8F0]"
+          className="flex flex-wrap items-center justify-center gap-2 pb-10 border-b border-[#E2E8F0]"
           role="tablist"
           aria-label="Filter articles by category"
         >
