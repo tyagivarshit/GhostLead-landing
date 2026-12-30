@@ -1078,27 +1078,16 @@ export default function App() {
     }
   };
 
-  const isDarkEditorialView =
-    currentView === 'blog' ||
-    currentView === 'blog-post' ||
-    currentView === 'admin-blog';
-
   return (
     <div
       onClickCapture={handleSignupLinkClickCapture}
-      className={`min-h-screen w-full max-w-full overflow-x-hidden font-sans antialiased relative ${
-        isDarkEditorialView
-          ? 'bg-[#060B19] text-slate-100 selection:bg-indigo-500/30 selection:text-indigo-100'
-          : 'bg-[#fbfbfd] text-[#1d1d1f] selection:bg-indigo-100 selection:text-indigo-900'
-      }`}
+      className="min-h-screen w-full max-w-full overflow-x-hidden font-sans antialiased relative bg-[#fbfbfd] text-[#1d1d1f] selection:bg-indigo-100 selection:text-indigo-900"
     >
       
       {/* Soft Ambient Light Glow (GPU accelerated, zero re-rasterization) */}
-      {!isDarkEditorialView && (
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-6xl h-[450px] pointer-events-none -z-10 overflow-hidden flex justify-center transform-gpu will-change-transform">
-          <div className="w-[750px] h-[320px] bg-[radial-gradient(ellipse_at_top,_rgba(240,240,245,0.85),_transparent_70%)] blur-[80px] rounded-full" />
-        </div>
-      )}
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-6xl h-[450px] pointer-events-none -z-10 overflow-hidden flex justify-center transform-gpu will-change-transform">
+        <div className="w-[750px] h-[320px] bg-[radial-gradient(ellipse_at_top,_rgba(240,240,245,0.85),_transparent_70%)] blur-[80px] rounded-full" />
+      </div>
 
       {/* ========================================================= */}
       {/* 1. FLOATING 3D GLASSMORPHIC NAVBAR                        */}
@@ -1111,7 +1100,7 @@ export default function App() {
       />
 
       {/* Main Content Flow with Adequate Top Padding Fix (pt-28 sm:pt-32) */}
-      <main className={currentView === 'legal' ? '' : isDarkEditorialView ? 'pt-24 sm:pt-28' : 'pt-28 sm:pt-32'}>
+      <main className={currentView === 'legal' ? '' : 'pt-28 sm:pt-32'}>
         <AnimatePresence mode="wait">
           {currentView === 'admin-blog' ? (
             <motion.div

@@ -305,30 +305,30 @@ export function BlogAdminPage({ onOpenPost }) {
   const metaLen = form.meta_description.length;
   const metaCounterClass =
     metaLen >= 155 && metaLen <= 160
-      ? 'text-emerald-400'
+      ? 'text-emerald-600 font-medium'
       : metaLen > 160
-      ? 'text-amber-400'
-      : 'text-slate-400';
+      ? 'text-amber-600 font-medium'
+      : 'text-slate-500';
 
   if (authState === 'checking') {
     return (
-      <div className="min-h-screen bg-[#060B19] text-slate-300 flex items-center justify-center">
-        <div className="text-sm font-mono text-slate-400">Verifying editorial session…</div>
+      <div className="min-h-screen bg-[#F8FAFC] text-slate-600 flex items-center justify-center">
+        <div className="text-sm font-mono text-slate-500">Verifying editorial session…</div>
       </div>
     );
   }
 
   if (authState === 'unconfigured') {
     return (
-      <div className="min-h-screen bg-[#060B19] text-slate-100 flex items-center justify-center px-4 py-20">
-        <div className="max-w-md w-full rounded-3xl border border-amber-500/30 bg-[#0B1120] p-8 space-y-4">
-          <div className="inline-flex items-center gap-2 text-amber-300 text-xs font-mono uppercase tracking-wider">
+      <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex items-center justify-center px-4 py-20">
+        <div className="max-w-md w-full rounded-3xl border border-amber-200 bg-white p-8 space-y-4 shadow-[0_16px_45px_-16px_rgba(15,23,42,0.08)]">
+          <div className="inline-flex items-center gap-2 text-amber-700 text-xs font-mono uppercase tracking-wider">
             <AlertCircle className="w-4 h-4" />
             <span>Server Configuration Required</span>
           </div>
-          <h1 className="text-2xl font-bold text-white">Editorial CMS Locked</h1>
-          <p className="text-sm text-slate-400 leading-relaxed">
-            Set <code className="font-mono text-slate-200">ADMIN_BLOG_PASSWORD</code> and your server-side Supabase admin credentials in the deployment environment to enable authenticated publishing.
+          <h1 className="text-2xl font-bold text-[#0F172A]">Editorial CMS Locked</h1>
+          <p className="text-sm text-[#475569] leading-relaxed">
+            Set <code className="font-mono text-[#0F172A] bg-slate-100 border border-[#E2E8F0] px-1.5 py-0.5 rounded">ADMIN_BLOG_PASSWORD</code> and your server-side Supabase admin credentials in the deployment environment to enable authenticated publishing.
           </p>
         </div>
       </div>
@@ -337,15 +337,15 @@ export function BlogAdminPage({ onOpenPost }) {
 
   if (authState === 'unauthenticated') {
     return (
-      <div className="min-h-screen bg-[#060B19] text-slate-100 flex items-center justify-center px-4 py-20">
-        <div className="max-w-md w-full rounded-3xl border border-white/10 bg-[#0B1120] p-8 sm:p-10 shadow-2xl">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-indigo-500/15 border border-indigo-400/25 text-indigo-300 mb-6">
+      <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex items-center justify-center px-4 py-20">
+        <div className="max-w-md w-full rounded-3xl border border-[#E2E8F0] bg-white p-8 sm:p-10 shadow-[0_20px_50px_-20px_rgba(15,23,42,0.12)]">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-[#2563EB] mb-6">
             <Lock className="w-5 h-5" />
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
+          <h1 className="text-2xl font-bold text-[#0F172A] tracking-tight">
             GhostLead Editorial CMS
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-[#475569]">
             Protected server-side with timing-safe verification and signed HttpOnly session cookies.
           </p>
 
@@ -353,7 +353,7 @@ export function BlogAdminPage({ onOpenPost }) {
             <div>
               <label
                 htmlFor="admin-blog-password"
-                className="block text-xs font-medium text-slate-300 mb-2"
+                className="block text-xs font-medium text-slate-700 mb-2"
               >
                 Admin Password
               </label>
@@ -365,12 +365,12 @@ export function BlogAdminPage({ onOpenPost }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter server admin password"
-                className="w-full rounded-xl bg-[#050914] border border-white/15 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 focus:border-indigo-400"
+                className="w-full rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] px-4 py-3 text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-[#2563EB] transition-colors"
               />
             </div>
 
             {authError && (
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
                 {authError}
               </div>
             )}
@@ -378,7 +378,7 @@ export function BlogAdminPage({ onOpenPost }) {
             <button
               type="submit"
               disabled={authSubmitting}
-              className="w-full rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-60 text-white font-semibold py-3 text-sm transition-colors cursor-pointer"
+              className="w-full rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white font-semibold py-3 text-sm transition-colors cursor-pointer shadow-sm shadow-blue-600/20"
             >
               {authSubmitting ? 'Signing in…' : 'Sign In to Editorial CMS'}
             </button>
@@ -389,16 +389,16 @@ export function BlogAdminPage({ onOpenPost }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#060B19] text-slate-100 pb-24">
+    <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] pb-24">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/[0.08]">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#E2E8F0]">
           <div>
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-indigo-300">
+            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#2563EB]">
               <FileText className="w-3.5 h-3.5" />
               <span>GhostLead Editorial Workspace • noindex</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight mt-1">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#0F172A] tracking-tight mt-1">
               Blog &amp; Resource CMS
             </h1>
           </div>
@@ -406,7 +406,7 @@ export function BlogAdminPage({ onOpenPost }) {
             <button
               type="button"
               onClick={handleNewArticle}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-700 shadow-2xs transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>New Article</span>
@@ -415,7 +415,7 @@ export function BlogAdminPage({ onOpenPost }) {
               type="button"
               onClick={() => handleSave('draft')}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-slate-200 disabled:opacity-50 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-700 shadow-2xs disabled:opacity-50 transition-colors cursor-pointer"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'Saving…' : 'Save Draft'}</span>
@@ -424,7 +424,7 @@ export function BlogAdminPage({ onOpenPost }) {
               type="button"
               onClick={() => handleSave('published')}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-indigo-500 hover:bg-indigo-400 disabled:opacity-50 text-white transition-colors cursor-pointer shadow-lg shadow-indigo-500/20"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white transition-colors cursor-pointer shadow-sm shadow-blue-600/20"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{form.status === 'published' ? 'Update Live' : 'Publish'}</span>
@@ -432,7 +432,7 @@ export function BlogAdminPage({ onOpenPost }) {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium text-slate-400 hover:text-white border border-white/10 hover:bg-white/[0.06] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium text-slate-500 hover:text-[#0F172A] bg-white border border-[#E2E8F0] hover:bg-slate-50 transition-colors cursor-pointer shadow-2xs"
               aria-label="Sign out"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -444,10 +444,10 @@ export function BlogAdminPage({ onOpenPost }) {
         {/* Feedback Banner */}
         {feedback && (
           <div
-            className={`mt-5 rounded-2xl border px-4 py-3 text-sm flex items-center justify-between gap-4 ${
+            className={`mt-5 rounded-2xl border px-4 py-3 text-sm flex items-center justify-between gap-4 shadow-2xs ${
               feedback.type === 'success'
-                ? 'bg-emerald-500/10 border-emerald-400/30 text-emerald-200'
-                : 'bg-rose-500/10 border-rose-400/30 text-rose-200'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
             }`}
           >
             <span>{feedback.text}</span>
@@ -460,7 +460,7 @@ export function BlogAdminPage({ onOpenPost }) {
                     onOpenPost(form.slug);
                   }
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-300 hover:text-white shrink-0"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-900 shrink-0"
               >
                 <span>View live</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -472,16 +472,16 @@ export function BlogAdminPage({ onOpenPost }) {
         {/* Workspace Layout */}
         <div className="mt-6 grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           {/* Sidebar: Article List */}
-          <aside className="xl:col-span-3 rounded-2xl border border-white/[0.08] bg-[#0B1120] overflow-hidden">
-            <div className="px-4 py-3.5 border-b border-white/[0.07] flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+          <aside className="xl:col-span-3 rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden shadow-xs">
+            <div className="px-4 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                 Articles ({posts.length})
               </span>
               {loadingPosts && (
                 <span className="text-[11px] font-mono text-slate-500">Syncing…</span>
               )}
             </div>
-            <div className="max-h-[680px] overflow-y-auto divide-y divide-white/[0.05]">
+            <div className="max-h-[680px] overflow-y-auto divide-y divide-[#E2E8F0]">
               {posts.length === 0 ? (
                 <div className="p-6 text-center text-xs text-slate-500">
                   No articles yet. Create your first post in the editor.
@@ -495,30 +495,32 @@ export function BlogAdminPage({ onOpenPost }) {
                       type="button"
                       onClick={() => handleSelectPost(post)}
                       className={`w-full text-left p-4 transition-colors cursor-pointer ${
-                        selected ? 'bg-indigo-500/12 border-l-2 border-indigo-400' : 'hover:bg-white/[0.03]'
+                        selected
+                          ? 'bg-blue-50/75 border-l-2 border-[#2563EB]'
+                          : 'hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <span
-                          className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
+                          className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider border ${
                             post.status === 'published'
-                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25'
-                              : 'bg-slate-500/20 text-slate-300 border border-white/10'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-slate-100 text-slate-600 border-slate-200'
                           }`}
                         >
                           {post.status}
                         </span>
                         {post.is_featured && (
-                          <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                          <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
                         )}
                       </div>
-                      <div className="text-sm font-medium text-white line-clamp-2 leading-snug">
+                      <div className="text-sm font-semibold text-[#0F172A] line-clamp-2 leading-snug">
                         {post.title}
                       </div>
                       <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] border ${
-                            CATEGORY_STYLES[post.category] || 'border-white/10 text-slate-400'
+                            CATEGORY_STYLES[post.category] || 'border-slate-200 text-slate-600 bg-slate-50'
                           }`}
                         >
                           {post.category}
@@ -535,10 +537,10 @@ export function BlogAdminPage({ onOpenPost }) {
           {/* Main Editor Area */}
           <div className="xl:col-span-9 space-y-6">
             {/* Metadata Card */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#0B1120] p-5 sm:p-6 space-y-5">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 space-y-5 shadow-xs">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="lg:col-span-2">
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
                     Article Title
                   </label>
                   <input
@@ -546,16 +548,16 @@ export function BlogAdminPage({ onOpenPost }) {
                     value={form.title}
                     onChange={(e) => handleTitleChange(e.target.value)}
                     placeholder="How Real-Time SMTP Handshakes Eliminate Hard Bounces"
-                    className="w-full rounded-xl bg-[#050914] border border-white/15 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
+                    className="w-full rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] px-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-[#2563EB] transition-colors"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
                     Custom URL Slug
                   </label>
-                  <div className="flex items-center rounded-xl bg-[#050914] border border-white/15 overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500/60">
-                    <span className="px-3 text-xs font-mono text-slate-500 bg-white/[0.03] py-2.5 border-r border-white/10">
+                  <div className="flex items-center rounded-xl bg-[#F8FAFC] focus-within:bg-white border border-[#E2E8F0] overflow-hidden focus-within:ring-2 focus-within:ring-blue-500/25 focus-within:border-[#2563EB] transition-colors">
+                    <span className="px-3 text-xs font-mono text-slate-500 bg-slate-100 py-2.5 border-r border-[#E2E8F0]">
                       /blog/
                     </span>
                     <input
@@ -563,13 +565,13 @@ export function BlogAdminPage({ onOpenPost }) {
                       value={form.slug}
                       onChange={(e) => handleSlugChange(e.target.value)}
                       placeholder="real-time-smtp-handshakes"
-                      className="flex-1 bg-transparent px-3 py-2.5 text-sm font-mono text-indigo-200 placeholder:text-slate-600 focus:outline-none"
+                      className="flex-1 bg-transparent px-3 py-2.5 text-sm font-mono text-[#1D4ED8] placeholder:text-slate-400 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
                     Author Name
                   </label>
                   <input
@@ -577,21 +579,21 @@ export function BlogAdminPage({ onOpenPost }) {
                     value={form.author_name}
                     onChange={(e) => setForm((prev) => ({ ...prev, author_name: e.target.value }))}
                     placeholder={DEFAULT_AUTHOR_NAME}
-                    className="w-full rounded-xl bg-[#050914] border border-white/15 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
+                    className="w-full rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] px-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-[#2563EB] transition-colors"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
                     Category
                   </label>
                   <select
                     value={form.category}
                     onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
-                    className="w-full rounded-xl bg-[#050914] border border-white/15 px-4 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
+                    className="w-full rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] px-4 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-[#2563EB] transition-colors"
                   >
                     {BLOG_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat} className="bg-[#0B1120]">
+                      <option key={cat} value={cat} className="bg-white text-[#0F172A]">
                         {cat}
                       </option>
                     ))}
@@ -600,34 +602,34 @@ export function BlogAdminPage({ onOpenPost }) {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
                       Publish Date
                     </label>
                     <input
                       type="date"
                       value={form.published_at}
                       onChange={(e) => setForm((prev) => ({ ...prev, published_at: e.target.value }))}
-                      className="w-full rounded-xl bg-[#050914] border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
+                      className="w-full rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] px-3 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-[#2563EB] transition-colors"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                    <label className="block text-xs font-medium text-slate-700 mb-1.5">
                       Status
                     </label>
                     <select
                       value={form.status}
                       onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}
-                      className="w-full rounded-xl bg-[#050914] border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
+                      className="w-full rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] px-3 py-2.5 text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-[#2563EB] transition-colors"
                     >
-                      <option value="draft" className="bg-[#0B1120]">Draft</option>
-                      <option value="published" className="bg-[#0B1120]">Published</option>
+                      <option value="draft" className="bg-white text-[#0F172A]">Draft</option>
+                      <option value="published" className="bg-white text-[#0F172A]">Published</option>
                     </select>
                   </div>
                 </div>
 
                 <div className="lg:col-span-2">
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-medium text-slate-300">
+                    <label className="text-xs font-medium text-slate-700">
                       Meta Description (SEO)
                     </label>
                     <span className={`text-[11px] font-mono ${metaCounterClass}`}>
@@ -641,12 +643,12 @@ export function BlogAdminPage({ onOpenPost }) {
                       setForm((prev) => ({ ...prev, meta_description: e.target.value }))
                     }
                     placeholder="Concise search snippet summarizing the technical insight and takeaway..."
-                    className="w-full rounded-xl bg-[#050914] border border-white/15 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60"
+                    className="w-full rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] px-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-[#2563EB] transition-colors"
                   />
                 </div>
 
                 <div className="lg:col-span-2">
-                  <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
                     Excerpt
                   </label>
                   <textarea
@@ -654,7 +656,7 @@ export function BlogAdminPage({ onOpenPost }) {
                     value={form.excerpt}
                     onChange={(e) => setForm((prev) => ({ ...prev, excerpt: e.target.value }))}
                     placeholder="Short 1-2 sentence summary shown on article cards and at the top of the reading view."
-                    className="w-full rounded-xl bg-[#050914] border border-white/15 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/60 resize-none"
+                    className="w-full rounded-xl bg-[#F8FAFC] focus:bg-white border border-[#E2E8F0] px-4 py-2.5 text-sm text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-[#2563EB] resize-none transition-colors"
                   />
                 </div>
               </div>
@@ -662,20 +664,20 @@ export function BlogAdminPage({ onOpenPost }) {
               {/* Cover Graphic Theme Selector */}
               <div>
                 <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-medium text-slate-300">
+                  <span className="text-xs font-medium text-slate-700">
                     Cover Graphic Theme
                   </span>
                   <div className="flex items-center gap-4">
-                    <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={form.is_featured}
                         onChange={(e) =>
                           setForm((prev) => ({ ...prev, is_featured: e.target.checked }))
                         }
-                        className="rounded border-white/20 bg-[#050914] text-indigo-500 focus:ring-indigo-500"
+                        className="rounded border-slate-300 bg-white text-[#2563EB] focus:ring-[#2563EB]"
                       />
-                      <Star className="w-3.5 h-3.5 text-amber-400" />
+                      <Star className="w-3.5 h-3.5 text-amber-500" />
                       <span>Featured article</span>
                     </label>
                     <span className="text-[11px] font-mono text-slate-500">
@@ -691,10 +693,10 @@ export function BlogAdminPage({ onOpenPost }) {
                         key={theme.id}
                         type="button"
                         onClick={() => setForm((prev) => ({ ...prev, cover_theme: theme.id }))}
-                        className={`rounded-xl overflow-hidden border text-left transition-all cursor-pointer ${
+                        className={`rounded-xl overflow-hidden border text-left transition-all cursor-pointer shadow-2xs ${
                           selected
-                            ? 'border-indigo-400 ring-2 ring-indigo-500/40'
-                            : 'border-white/10 hover:border-white/25'
+                            ? 'border-[#2563EB] ring-2 ring-blue-500/25'
+                            : 'border-[#E2E8F0] hover:border-slate-300'
                         }`}
                       >
                         <BlogCoverGraphic
@@ -703,7 +705,7 @@ export function BlogAdminPage({ onOpenPost }) {
                           className="h-14"
                           compact
                         />
-                        <div className="px-2 py-1.5 bg-[#050914] text-[11px] font-medium text-slate-200 truncate">
+                        <div className="px-2 py-1.5 bg-white border-t border-[#E2E8F0] text-[11px] font-medium text-slate-700 truncate">
                           {theme.label}
                         </div>
                       </button>
@@ -714,8 +716,8 @@ export function BlogAdminPage({ onOpenPost }) {
             </div>
 
             {/* Split-Pane Markdown Editor */}
-            <div className="rounded-2xl border border-white/[0.08] bg-[#0B1120] overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-white/[0.08] bg-white/[0.02]">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
                 {/* Quick Markdown formatting buttons */}
                 <div className="flex flex-wrap items-center gap-1.5">
                   {[
@@ -739,7 +741,7 @@ export function BlogAdminPage({ onOpenPost }) {
                       key={tool.label}
                       type="button"
                       onClick={() => insertSnippet(tool.snippet)}
-                      className="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-white/[0.04] hover:bg-white/[0.1] text-slate-300 hover:text-white border border-white/10 transition-colors cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-white hover:bg-slate-100 text-slate-700 hover:text-[#0F172A] border border-[#E2E8F0] transition-colors cursor-pointer"
                     >
                       {tool.label}
                     </button>
@@ -747,7 +749,7 @@ export function BlogAdminPage({ onOpenPost }) {
                 </div>
 
                 {/* View Mode Switcher */}
-                <div className="flex items-center rounded-lg bg-[#050914] p-0.5 border border-white/10">
+                <div className="flex items-center rounded-lg bg-slate-200/70 p-0.5">
                   {[
                     { id: 'write', icon: Code2, label: 'Write' },
                     { id: 'split', icon: Columns2, label: 'Split' },
@@ -761,7 +763,9 @@ export function BlogAdminPage({ onOpenPost }) {
                         type="button"
                         onClick={() => setEditorMode(mode.id)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                          active ? 'bg-indigo-500 text-white' : 'text-slate-400 hover:text-white'
+                          active
+                            ? 'bg-white text-[#0F172A] shadow-xs'
+                            : 'text-slate-600 hover:text-[#0F172A]'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
@@ -778,7 +782,7 @@ export function BlogAdminPage({ onOpenPost }) {
                 }`}
               >
                 {editorMode !== 'preview' && (
-                  <div className={editorMode === 'split' ? 'border-b lg:border-b-0 lg:border-r border-white/[0.08]' : ''}>
+                  <div className={editorMode === 'split' ? 'border-b lg:border-b-0 lg:border-r border-[#E2E8F0]' : ''}>
                     <textarea
                       ref={textareaRef}
                       value={form.content_markdown}
@@ -787,13 +791,13 @@ export function BlogAdminPage({ onOpenPost }) {
                       }
                       spellCheck={false}
                       placeholder="Write your article in Markdown..."
-                      className="w-full h-[540px] bg-[#050914] p-5 font-mono text-[13px] leading-relaxed text-slate-200 placeholder:text-slate-600 focus:outline-none resize-y"
+                      className="w-full h-[540px] bg-white p-5 font-mono text-[13px] leading-relaxed text-[#0F172A] placeholder:text-slate-400 focus:outline-none resize-y"
                     />
                   </div>
                 )}
 
                 {editorMode !== 'write' && (
-                  <div className="h-[540px] overflow-y-auto p-6 bg-[#060B19]">
+                  <div className="h-[540px] overflow-y-auto p-6 bg-white">
                     <div className="max-w-[740px] mx-auto">
                       <MarkdownRenderer content={form.content_markdown} />
                     </div>
@@ -812,7 +816,7 @@ export function BlogAdminPage({ onOpenPost }) {
                   type="button"
                   onClick={handleDelete}
                   disabled={deleting}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-rose-300 hover:text-rose-200 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 disabled:opacity-50 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{deleting ? 'Deleting…' : 'Delete Article'}</span>

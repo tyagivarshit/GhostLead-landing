@@ -13,13 +13,13 @@ import { BlogCoverGraphic } from './BlogCoverGraphic';
 
 function ArticleCardSkeleton() {
   return (
-    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] overflow-hidden animate-pulse">
-      <div className="aspect-[16/9] bg-white/[0.04]" />
+    <div className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden animate-pulse shadow-xs">
+      <div className="aspect-[16/9] bg-slate-100" />
       <div className="p-6 space-y-3">
-        <div className="h-4 w-24 rounded-full bg-white/[0.06]" />
-        <div className="h-5 w-4/5 rounded bg-white/[0.06]" />
-        <div className="h-4 w-full rounded bg-white/[0.04]" />
-        <div className="h-4 w-2/3 rounded bg-white/[0.04]" />
+        <div className="h-4 w-24 rounded-full bg-slate-200/70" />
+        <div className="h-5 w-4/5 rounded bg-slate-200/80" />
+        <div className="h-4 w-full rounded bg-slate-100" />
+        <div className="h-4 w-2/3 rounded bg-slate-100" />
       </div>
     </div>
   );
@@ -84,17 +84,17 @@ export function BlogIndexPage({ onOpenPost }) {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#060B19] text-slate-100 relative overflow-hidden">
-      {/* Subtle architectural grid & ambient light */}
+    <div className="min-h-screen w-full bg-[#F8FAFC] text-[#0F172A] relative overflow-hidden">
+      {/* Subtle architectural grid & soft royal-blue light wash */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,_rgba(79,70,229,0.22),_transparent_68%)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(ellipse_at_top,_rgba(37,99,235,0.08),_transparent_70%)]"
         aria-hidden="true"
       />
       <div
         className="pointer-events-none absolute inset-0 opacity-[0.03]"
         style={{
           backgroundImage:
-            'linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)',
+            'linear-gradient(to right, #0F172A 1px, transparent 1px), linear-gradient(to bottom, #0F172A 1px, transparent 1px)',
           backgroundSize: '48px 48px',
         }}
         aria-hidden="true"
@@ -103,23 +103,23 @@ export function BlogIndexPage({ onOpenPost }) {
       <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24">
         {/* Editorial Hero Header */}
         <header className="max-w-3xl pt-4 pb-10 sm:pb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/10 border border-indigo-400/25 text-indigo-300 text-xs font-mono uppercase tracking-[0.12em] mb-6">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[#2563EB] text-xs font-mono uppercase tracking-[0.12em] mb-6 shadow-2xs">
             <BookOpen className="w-3.5 h-3.5" />
             <span>GhostLead Engineering Publication</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-[1.12]">
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#0F172A] leading-[1.12]">
             GhostLead Insights: Email Deliverability, SMTP Engineering &amp; B2B Growth
           </h1>
 
-          <p className="mt-5 text-base sm:text-lg text-slate-400 leading-relaxed max-w-2xl">
+          <p className="mt-5 text-base sm:text-lg text-[#475569] leading-relaxed max-w-2xl">
             Production playbooks on mailbox verification, SPF/DKIM/DMARC architecture, catch-all detection, and zero-bounce outbound infrastructure.
           </p>
         </header>
 
         {/* Category Filter Pills */}
         <div
-          className="flex flex-wrap items-center gap-2 pb-10 border-b border-white/[0.08]"
+          className="flex flex-wrap items-center gap-2 pb-10 border-b border-[#E2E8F0]"
           role="tablist"
           aria-label="Filter articles by category"
         >
@@ -134,8 +134,8 @@ export function BlogIndexPage({ onOpenPost }) {
                 onClick={() => setActiveCategory(category)}
                 className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer border ${
                   isActive
-                    ? 'bg-white text-[#060B19] border-white shadow-sm'
-                    : 'bg-white/[0.03] text-slate-300 border-white/[0.1] hover:bg-white/[0.08] hover:text-white'
+                    ? 'bg-[#0F172A] text-white border-[#0F172A] shadow-sm'
+                    : 'bg-white text-[#475569] border-[#E2E8F0] hover:bg-slate-100 hover:text-[#0F172A] hover:border-slate-300'
                 }`}
               >
                 {category}
@@ -148,7 +148,7 @@ export function BlogIndexPage({ onOpenPost }) {
         <div className="mt-10 sm:mt-12">
           {loading ? (
             <div className="space-y-10">
-              <div className="rounded-3xl border border-white/[0.08] bg-white/[0.02] h-80 animate-pulse" />
+              <div className="rounded-3xl border border-[#E2E8F0] bg-white h-80 animate-pulse shadow-xs" />
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <ArticleCardSkeleton />
                 <ArticleCardSkeleton />
@@ -156,28 +156,28 @@ export function BlogIndexPage({ onOpenPost }) {
               </div>
             </div>
           ) : error ? (
-            <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 p-8 text-center">
-              <p className="text-sm text-amber-200 font-medium">{error}</p>
-              <p className="text-xs text-slate-400 mt-2">
-                Confirm the Supabase <code className="font-mono text-slate-300">blog_posts</code> migration and API environment variables are configured.
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-xs">
+              <p className="text-sm text-amber-900 font-medium">{error}</p>
+              <p className="text-xs text-amber-700 mt-2">
+                Confirm the Supabase <code className="font-mono text-amber-900 bg-amber-100 px-1.5 py-0.5 rounded">blog_posts</code> migration and API environment variables are configured.
               </p>
             </div>
           ) : !featuredPost ? (
-            <div className="rounded-3xl border border-white/[0.08] bg-white/[0.02] px-6 py-16 text-center">
-              <Sparkles className="w-8 h-8 text-indigo-400 mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-white">
+            <div className="rounded-3xl border border-[#E2E8F0] bg-white px-6 py-16 text-center shadow-xs">
+              <Sparkles className="w-8 h-8 text-[#2563EB] mx-auto mb-4" />
+              <h2 className="text-xl font-semibold text-[#0F172A]">
                 {activeCategory === 'All'
                   ? 'First editorial deep-dives arriving soon'
                   : `No published articles in ${activeCategory} yet`}
               </h2>
-              <p className="text-sm text-slate-400 mt-2 max-w-md mx-auto">
+              <p className="text-sm text-[#475569] mt-2 max-w-md mx-auto">
                 Our engineering team is preparing technical guides on SMTP handshake verification and inbox placement.
               </p>
               {activeCategory !== 'All' && (
                 <button
                   type="button"
                   onClick={() => setActiveCategory('All')}
-                  className="mt-6 px-4 py-2 rounded-full text-xs font-medium bg-white/10 hover:bg-white/15 text-white border border-white/15 transition-colors cursor-pointer"
+                  className="mt-6 px-4 py-2 rounded-full text-xs font-medium bg-[#0F172A] hover:bg-slate-800 text-white transition-colors cursor-pointer shadow-xs"
                 >
                   View all categories
                 </button>
@@ -189,7 +189,7 @@ export function BlogIndexPage({ onOpenPost }) {
               <a
                 href={`/blog/${featuredPost.slug}`}
                 onClick={(e) => handleOpenPost(e, featuredPost.slug)}
-                className="group block rounded-3xl overflow-hidden border border-white/[0.1] bg-[#0B1120]/90 hover:border-indigo-400/40 transition-all duration-300 shadow-[0_24px_80px_rgba(0,0,0,0.45)]"
+                className="group block rounded-3xl overflow-hidden border border-[#E2E8F0] bg-white hover:border-blue-300 transition-all duration-300 shadow-[0_10px_35px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_20px_50px_-15px_rgba(37,99,235,0.14)]"
               >
                 <div className="grid grid-cols-1 lg:grid-cols-12">
                   <div className="lg:col-span-7 overflow-hidden">
@@ -199,36 +199,36 @@ export function BlogIndexPage({ onOpenPost }) {
                       className="h-full min-h-[240px] sm:min-h-[320px] aspect-[16/9] lg:aspect-auto transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                   </div>
-                  <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
+                  <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between bg-white">
                     <div>
                       <div className="flex flex-wrap items-center gap-2.5 mb-4">
                         {featuredPost.is_featured && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#2563EB] text-white border border-[#2563EB]">
                             Featured
                           </span>
                         )}
                         <span
                           className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                             CATEGORY_STYLES[featuredPost.category] ||
-                            'bg-white/10 text-slate-300 border-white/15'
+                            'bg-slate-100 text-slate-700 border-slate-200'
                           }`}
                         >
                           {featuredPost.category}
                         </span>
                       </div>
 
-                      <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-snug group-hover:text-indigo-200 transition-colors">
+                      <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A] leading-snug group-hover:text-[#2563EB] transition-colors">
                         {featuredPost.title}
                       </h2>
 
-                      <p className="mt-4 text-sm sm:text-base text-slate-400 leading-relaxed line-clamp-3">
+                      <p className="mt-4 text-sm sm:text-base text-[#475569] leading-relaxed line-clamp-3">
                         {featuredPost.excerpt}
                       </p>
                     </div>
 
-                    <div className="mt-8 pt-5 border-t border-white/[0.08] flex items-center justify-between gap-4">
-                      <div className="text-xs text-slate-400 space-y-1">
-                        <div className="font-medium text-slate-200">
+                    <div className="mt-8 pt-5 border-t border-[#E2E8F0] flex items-center justify-between gap-4">
+                      <div className="text-xs text-slate-500 space-y-1">
+                        <div className="font-semibold text-[#0F172A]">
                           {featuredPost.author_name || DEFAULT_AUTHOR_NAME}
                         </div>
                         <div className="flex items-center gap-3 text-slate-500">
@@ -242,7 +242,7 @@ export function BlogIndexPage({ onOpenPost }) {
                           </span>
                         </div>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-300 group-hover:text-indigo-200 group-hover:translate-x-0.5 transition-all shrink-0">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563EB] group-hover:text-[#1D4ED8] group-hover:translate-x-0.5 transition-all shrink-0">
                         Read
                         <ArrowRight className="w-4 h-4" />
                       </span>
@@ -255,7 +255,7 @@ export function BlogIndexPage({ onOpenPost }) {
               {gridPosts.length > 0 && (
                 <section aria-label="Latest articles">
                   <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-lg font-semibold text-white tracking-tight">
+                    <h2 className="text-lg font-semibold text-[#0F172A] tracking-tight">
                       Latest Publications
                     </h2>
                     <span className="text-xs font-mono text-slate-500">
@@ -268,9 +268,9 @@ export function BlogIndexPage({ onOpenPost }) {
                         key={post.id}
                         href={`/blog/${post.slug}`}
                         onClick={(e) => handleOpenPost(e, post.slug)}
-                        className="group flex flex-col rounded-2xl overflow-hidden border border-white/[0.08] bg-[#0B1120]/80 hover:border-indigo-400/35 hover:bg-[#0D1528] transition-all duration-300"
+                        className="group flex flex-col rounded-2xl overflow-hidden border border-[#E2E8F0] bg-white hover:border-blue-300 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.06)] hover:shadow-[0_16px_40px_-14px_rgba(15,23,42,0.12)] transition-all duration-300"
                       >
-                        <div className="overflow-hidden border-b border-white/[0.06]">
+                        <div className="overflow-hidden border-b border-[#E2E8F0]">
                           <BlogCoverGraphic
                             theme={post.cover_theme}
                             category={post.category}
@@ -282,7 +282,7 @@ export function BlogIndexPage({ onOpenPost }) {
                             <span
                               className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
                                 CATEGORY_STYLES[post.category] ||
-                                'bg-white/10 text-slate-300 border-white/15'
+                                'bg-slate-100 text-slate-700 border-slate-200'
                               }`}
                             >
                               {post.category}
@@ -293,16 +293,16 @@ export function BlogIndexPage({ onOpenPost }) {
                             </span>
                           </div>
 
-                          <h3 className="text-lg font-semibold text-white leading-snug group-hover:text-indigo-200 transition-colors">
+                          <h3 className="text-lg font-semibold text-[#0F172A] leading-snug group-hover:text-[#2563EB] transition-colors">
                             {post.title}
                           </h3>
 
-                          <p className="mt-2.5 text-sm text-slate-400 leading-relaxed line-clamp-3 flex-1">
+                          <p className="mt-2.5 text-sm text-[#475569] leading-relaxed line-clamp-3 flex-1">
                             {post.excerpt}
                           </p>
 
-                          <div className="mt-6 pt-4 border-t border-white/[0.07] flex items-center justify-between text-xs text-slate-500">
-                            <span className="truncate pr-2 text-slate-300">
+                          <div className="mt-6 pt-4 border-t border-[#E2E8F0] flex items-center justify-between text-xs text-slate-500">
+                            <span className="truncate pr-2 font-medium text-slate-700">
                               {post.author_name || DEFAULT_AUTHOR_NAME}
                             </span>
                             <span className="shrink-0">
