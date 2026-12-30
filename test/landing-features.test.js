@@ -183,51 +183,54 @@ describe('Landing Page - Feature Cards and Founder Scarcity Requirements', () =>
     );
   });
 
-  it('Requirement 2 - Bottom dark founder scarcity card reflects 100 capped slots for Waves 1 & 2, and uncapped Wave 3 with 72-hour window', () => {
-    // Scarcity text requirements in LtdBanner.jsx
+  it('Requirement 2 - Bottom dark CTA banner reflects live SaaS messaging and links to app.ghostlead.co', () => {
     assert.equal(
-      ltdBannerContent.includes('Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.'),
+      ltdBannerContent.includes('Ready to verify your next outbound list?'),
       true,
-      'LtdBanner.jsx must include exact scarcity notice'
+      'LtdBanner.jsx must render headline "Ready to verify your next outbound list?"'
     );
+    assert.equal(
+      ltdBannerContent.includes('Connect to GhostLead and verify corporate mailboxes with real-time SMTP and DNS checks before you hit send.'),
+      true,
+      'LtdBanner.jsx must render live SaaS subtext'
+    );
+    assert.equal(
+      ltdBannerContent.includes('Start Free on GhostLead →'),
+      true,
+      'LtdBanner.jsx must render "Start Free on GhostLead →" button'
+    );
+    assert.equal(
+      ltdBannerContent.includes('https://app.ghostlead.co'),
+      true,
+      'LtdBanner.jsx must link directly to https://app.ghostlead.co'
+    );
+    assert.equal(ltdBannerContent.includes('Non-Expiring Credits'), true);
+    assert.equal(ltdBannerContent.includes('Zero-Bounce Protection'), true);
+    assert.equal(ltdBannerContent.includes('Instant Access'), true);
 
-    // Scarcity text passed or referenced in App.jsx
-    assert.equal(
-      appJsxContent.includes('Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.'),
-      true,
-      'App.jsx must configure the founder scarcity notice'
-    );
-
-    // Founder card headline present in LtdBanner.jsx
-    assert.equal(
-      ltdBannerContent.includes('Lock Your Lifetime Founder Access for $0 Today'),
-      true,
-      'LtdBanner.jsx must render headline "Lock Your Lifetime Founder Access for $0 Today"'
-    );
-
-    // 72-Hour Purchase Window pill badge
-    assert.equal(
-      ltdBannerContent.includes('72-Hour Purchase Window'),
-      true,
-      'LtdBanner.jsx must display 72-Hour Purchase Window badge'
-    );
+    assert.equal(ltdBannerContent.includes('STRICT SCARCITY'), false);
+    assert.equal(ltdBannerContent.includes('Lock Your Lifetime Founder Access for $0 Today'), false);
+    assert.equal(ltdBannerContent.includes('72-Hour Purchase Window'), false);
+    assert.equal(ltdBannerContent.includes('PrebookingTimelineNote'), false);
+    assert.equal(appJsxContent.includes('Wave 1 and Wave 2 have 100 capped slots total'), false);
   });
 
-  it('Pre-booking timeline note renders factual onboarding dates without promotional buttons', () => {
+  it('Referral card uses live product copy and Pre-booking timeline note is omitted from live landing cards', () => {
     const timelineNoteContent = fs.readFileSync(timelineNotePath, 'utf8');
     const prebookingReferralContent = fs.readFileSync(prebookingReferralPath, 'utf8');
     const pricingContent = fs.readFileSync(pricingPath, 'utf8');
 
-    assert.equal(timelineNoteContent.includes('December 21, 2026'), true);
-    assert.equal(timelineNoteContent.includes('December 20, 2026'), true);
-    assert.equal(timelineNoteContent.includes('24-hour early window'), true);
-    assert.equal(timelineNoteContent.includes('private access link will be sent by email'), true);
     assert.equal(timelineNoteContent.includes('<button'), false);
     assert.equal(timelineNoteContent.includes('<a '), false);
 
+    assert.equal(prebookingReferralContent.includes('PRE-BOOKING &amp; LTD REFERRAL REWARDS'), false);
+    assert.equal(prebookingReferralContent.includes('REFERRAL REWARDS'), true);
+    assert.equal(prebookingReferralContent.includes('Get Referral Code'), true);
+    assert.equal(prebookingReferralContent.includes('https://app.ghostlead.co'), true);
+    assert.equal(prebookingReferralContent.includes('PrebookingTimelineNote'), false);
+    assert.equal(ltdBannerContent.includes('PrebookingTimelineNote'), false);
+
     assert.equal(appJsxContent.includes('<PrebookingTimelineNote'), true);
-    assert.equal(prebookingReferralContent.includes('<PrebookingTimelineNote'), true);
-    assert.equal(ltdBannerContent.includes('<PrebookingTimelineNote'), true);
     assert.equal(pricingContent.includes('<PrebookingTimelineNote'), true);
   });
 

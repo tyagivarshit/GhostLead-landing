@@ -695,11 +695,11 @@ describe('Landing Page Feature Cards and Founder Scarcity Verification', () => {
     assert.equal(appJsxContent.includes('Row 6: Built-in Email Sending / BYO API Key'), true);
   });
 
-  it('Founder Scarcity Card: Reflects 100 capped slots for Waves 1 & 2 and open Wave 3 with 72-hour window', () => {
-    const notice = 'Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently.';
-    assert.equal(ltdBannerContent.includes(notice), true);
-    assert.equal(appJsxContent.includes(notice), true);
-    assert.equal(ltdBannerContent.includes('Lock Your Lifetime Founder Access for $0 Today'), true);
+  it('Live SaaS CTA Banner: Renders live product headline, subtext, and app.ghostlead.co link', () => {
+    assert.equal(ltdBannerContent.includes('Ready to verify your next outbound list?'), true);
+    assert.equal(ltdBannerContent.includes('Start Free on GhostLead →'), true);
+    assert.equal(ltdBannerContent.includes('https://app.ghostlead.co'), true);
+    assert.equal(ltdBannerContent.includes('Lock Your Lifetime Founder Access for $0 Today'), false);
   });
 });
 

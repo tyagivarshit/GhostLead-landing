@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Gift, Share2, Sparkles, Copy, Check, ArrowRight, Tag } from 'lucide-react';
-import { PrebookingTimelineNote } from './PrebookingTimelineNote';
 import {
   copyTextToClipboard,
   normalizeReferralCode,
@@ -9,16 +8,15 @@ import {
 } from '../lib/referralLinks';
 
 /**
- * Pre-Booking & Referral Rewards Section.
- * Explains the LTD-gated 2,000 / 1,000 credit reward loop, displays active ?ref= / ?promo=
- * attribution when present, and surfaces any instant shareable referral code generated after pre-booking.
+ * Referral Rewards Section.
+ * Explains the 2,000 / 1,000 credit reward loop, displays active ?ref= / ?promo=
+ * attribution when present, and links directly to the live GhostLead dashboard.
  *
  * @param {{
  *   activeRef?: string | null,
  *   activePromo?: string | null,
  *   prebookingCode?: string | null,
- *   prebookingShareUrl?: string | null,
- *   onOpenModal?: (tier?: string, headline?: string) => void
+ *   prebookingShareUrl?: string | null
  * }} props
  */
 export function PrebookingReferralSection({
@@ -26,7 +24,6 @@ export function PrebookingReferralSection({
   activePromo = null,
   prebookingCode = null,
   prebookingShareUrl = null,
-  onOpenModal,
 }) {
   const [copied, setCopied] = useState(false);
   const cleanActiveRef = normalizeReferralCode(activeRef);
@@ -59,7 +56,7 @@ export function PrebookingReferralSection({
           <div className="lg:col-span-7 space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-600/10 border border-blue-500/20 text-blue-700 text-xs font-semibold tracking-wide">
               <Gift className="w-3.5 h-3.5 text-blue-600" />
-              <span>PRE-BOOKING &amp; LTD REFERRAL REWARDS</span>
+              <span>REFERRAL REWARDS</span>
             </div>
 
             <h2
@@ -70,9 +67,7 @@ export function PrebookingReferralSection({
             </h2>
 
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
-              Lock your Lifetime Deal pre-booking today for $0 and share your personal referral code.
-              Once your friend pre-books or signs up and activates an LTD, both accounts automatically
-              unlock non-expiring bonus verification credits.
+              Share your personal referral link from your GhostLead dashboard. Once a friend activates a plan, both accounts automatically receive bonus verification credits.
             </p>
 
             {(cleanActiveRef || cleanActivePromo) && (
@@ -161,21 +156,19 @@ export function PrebookingReferralSection({
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  onClick={() => onOpenModal && onOpenModal('Pro', 'Lock Your Pre-Booking & Get Referral Code')}
+                <a
+                  href="https://app.ghostlead.co"
                   className="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                 >
                   <Share2 className="w-4 h-4 text-blue-400" />
-                  <span>Pre-Book ($0) &amp; Get Referral Code</span>
+                  <span>Get Referral Code</span>
                   <ArrowRight className="w-4 h-4" />
-                </button>
+                </a>
               )}
 
               <p className="text-[11px] text-slate-500 text-center leading-relaxed">
-                Rewards unlock automatically once the referred user purchases or activates an LTD.
+                Rewards unlock automatically once the referred user activates a plan.
               </p>
-              <PrebookingTimelineNote className="text-[11px] text-slate-500 text-center leading-relaxed pt-2 border-t border-slate-100" />
             </div>
           </div>
         </div>

@@ -1306,11 +1306,11 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleFindEmailPreset('Varshit', 'automexiaai.in')}
+                    onClick={() => handleFindEmailPreset('Drew Houston', 'dropbox.com')}
                     disabled={isLimitReached || isFindingEmail}
                     className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-100/80 hover:bg-blue-50 hover:text-blue-600 border border-transparent hover:border-blue-200 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
                   >
-                    Varshit · automexiaai.in
+                    Drew Houston · dropbox.com
                   </button>
                   <button
                     type="button"
@@ -2998,22 +2998,15 @@ export default function App() {
       {/* Comparison Section */}
       <Comparison />
 
-      {/* Pre-Booking & LTD Referral Rewards Section */}
+      {/* Referral Rewards Section */}
       <PrebookingReferralSection
         activeRef={normalizeReferralCode(activeAttribution.ref) || null}
         activePromo={activePromoCode || null}
         prebookingCode={prebookingCode}
-        onOpenModal={openModal}
       />
 
-      {/* High-urgency LTD Banner - Bottom dark founder scarcity card ("Lock Your Lifetime Founder Access for $0 Today" section) */}
-      <LtdBanner
-        onOpenModal={openModal}
-        isLtdEnabled={ltdReserveEnabled}
-        stats={waitlistStats}
-        waveMetrics={waveMetrics}
-        description="Wave 1 and Wave 2 have 100 capped slots total, while Wave 3 is open for registration after Wave 2 with no slot cap—provided users complete their LTD purchase within 3 days (72 hours) of launch, after which the Lifetime Deal offer closes permanently."
-      />
+      {/* Bottom Live SaaS CTA Banner */}
+      <LtdBanner />
 
       {/* FAQ Accordion */}
       <Faq />

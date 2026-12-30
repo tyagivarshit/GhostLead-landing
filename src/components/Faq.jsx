@@ -10,7 +10,7 @@ const FAQ_ITEMS = [
   {
     question: 'Do my purchased credits expire?',
     answer:
-      'Never. All lifetime founder deal credits remain in your account until you actively verify deliverable leads.',
+      'Never. All purchased credits remain in your account until you actively verify deliverable leads.',
   },
   {
     question: 'How does the zero-waste credit policy work?',

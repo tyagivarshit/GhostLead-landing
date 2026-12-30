@@ -32,19 +32,13 @@ export function GhostIcon({ className = "w-6 h-6" }) {
  * - Glassmorphic capsule: bg-white/80 backdrop-blur-2xl border border-black/[0.06] shadow-[0_10px_30px_-10px_rgba(0,0,0,0.05)]
  * 
  * @param {{
- *   waveMetrics?: {
- *     waveName?: string,
- *     isClosed?: boolean
- *   },
- *   currentView?: 'home' | 'pricing',
- *   onNavigate?: (view: 'home' | 'pricing', hash?: string) => void,
- *   onOpenModal: (tier?: string) => void
+ *   currentView?: 'home' | 'pricing' | 'agency' | 'blog' | 'blog-post' | 'legal',
+ *   onNavigate?: (view: string, hash?: string) => void
  * }} props
  */
-export function Navbar({ waveMetrics, currentView = 'home', onNavigate, onOpenModal }) {
+export function Navbar({ currentView = 'home', onNavigate }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const navRef = useRef(null);
-  const isClosed = Boolean(waveMetrics?.isClosed);
 
   // Close mobile menu on desktop resize
   useEffect(() => {
@@ -161,7 +155,6 @@ export function Navbar({ waveMetrics, currentView = 'home', onNavigate, onOpenMo
             }`}
           >
             <span>Pricing</span>
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
           </a>
           <a 
             href="/agency"
@@ -189,16 +182,13 @@ export function Navbar({ waveMetrics, currentView = 'home', onNavigate, onOpenMo
 
         {/* Right: Primary Action CTA + Mobile Hamburger Toggle */}
         <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-          <button 
-            type="button"
-            onClick={() => {
-              setIsMobileMenuOpen(false);
-              onOpenModal('Pro');
-            }}
+          <a
+            href="https://app.ghostlead.co"
+            onClick={() => setIsMobileMenuOpen(false)}
             className="transform-gpu will-change-transform inline-flex items-center gap-1 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-medium px-4 py-2 rounded-full shadow-sm hover:shadow-blue-500/25 transition-all text-sm cursor-pointer flex-shrink-0 active:scale-98"
           >
-            <span>{isClosed ? 'Join Waitlist →' : 'Claim Slot →'}</span>
-          </button>
+            <span>Start Free →</span>
+          </a>
 
           {/* Mobile Hamburger Toggle Button */}
           <button
@@ -256,7 +246,6 @@ export function Navbar({ waveMetrics, currentView = 'home', onNavigate, onOpenMo
                 }`}
               >
                 <span>Pricing</span>
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
               </a>
               <a
                 href="/agency"
@@ -283,16 +272,13 @@ export function Navbar({ waveMetrics, currentView = 'home', onNavigate, onOpenMo
             </div>
 
             <div className="pt-2 border-t border-black/[0.04]">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  onOpenModal('Pro');
-                }}
+              <a
+                href="https://app.ghostlead.co"
+                onClick={() => setIsMobileMenuOpen(false)}
                 className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs sm:text-sm bg-[#1d1d1f] hover:bg-black text-white shadow-sm transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-98"
               >
-                <span>{isClosed ? 'Join Waitlist →' : 'Claim Slot →'}</span>
-              </button>
+                <span>Start Free →</span>
+              </a>
             </div>
           </motion.div>
         )}

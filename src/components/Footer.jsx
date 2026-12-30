@@ -117,7 +117,7 @@ export function Footer({ currentView = 'home', onNavigate }) {
                   onClick={(e) => handleNav(e, 'pricing')}
                   className="text-sm text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded block"
                 >
-                  Pricing (LTD)
+                  Pricing
                 </a>
               </li>
               <li>
