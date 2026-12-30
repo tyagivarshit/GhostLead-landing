@@ -1,6 +1,26 @@
-import { readJsonBody, requireAdmin, sendJson } from '../../../_lib/blogAuth.js';
-import { getAdminSupabaseClient } from '../../../_lib/supabaseAdmin.js';
-import { isValidUuid, PUBLIC_POST_COLUMNS, validateBlogPostInput } from '../../../_lib/blogValidation.js';
+import { readJsonBody, requireAdmin, sendJson } from '../../_lib/blogAuth.js';
+import { getAdminSupabaseClient } from '../../_lib/supabaseAdmin.js';
+import { isValidUuid, PUBLIC_POST_COLUMNS, validateBlogPostInput } from '../../_lib/blogValidation.js';
+
+function extractIdFromRequest(req) {
+  const queryId = req.query?.id;
+  if (queryId !== undefined) {
+    return Array.isArray(queryId) ? queryId[0] : queryId;
+  }
+
+  const parsedUrl = new URL(req.url || '/', 'https://ghostlead.co');
+  const paramId = parsedUrl.searchParams.get('id');
+  if (paramId !== null) {
+    return paramId;
+  }
+
+  const pathMatch = parsedUrl.pathname.match(/^\/api\/admin\/blog\/posts\/([^/]+)\/?$/);
+  if (pathMatch) {
+    return pathMatch[1];
+  }
+
+  return '';
+}
 
 export default async function handler(req, res) {
   const noStore = { 'Cache-Control': 'no-store' };
@@ -17,7 +37,7 @@ export default async function handler(req, res) {
     );
   }
 
-  const rawId = req.query?.id || (req.url || '').split('?')[0].split('/').pop() || '';
+  const rawId = extractIdFromRequest(req);
   const id = String(rawId).trim();
 
   if (!isValidUuid(id)) {

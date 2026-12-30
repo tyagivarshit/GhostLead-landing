@@ -291,7 +291,10 @@ export function BlogArticlePage({ slug, onBackToBlog }) {
         <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
           {/* Distraction-free 740px prose column */}
           <div className="lg:col-span-8 max-w-[740px] w-full">
-            <MarkdownRenderer content={post.content_markdown} />
+            <MarkdownRenderer
+              content={post.content_markdown}
+              emptyMessage="This article has no content yet."
+            />
 
             {/* Subtle Bottom CTA Card */}
             <section className="mt-14 rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50 via-white to-[#F8FAFC] p-7 sm:p-9 shadow-[0_16px_45px_-16px_rgba(37,99,235,0.14)]">

@@ -1,6 +1,26 @@
-import { sendJson } from '../_lib/blogAuth.js';
-import { getPublicSupabaseClient } from '../_lib/supabaseAdmin.js';
-import { PUBLIC_POST_COLUMNS, slugify } from '../_lib/blogValidation.js';
+import { sendJson } from './_lib/blogAuth.js';
+import { getPublicSupabaseClient } from './_lib/supabaseAdmin.js';
+import { PUBLIC_POST_COLUMNS, slugify } from './_lib/blogValidation.js';
+
+function extractSlugFromRequest(req) {
+  const querySlug = req.query?.slug;
+  if (querySlug !== undefined) {
+    return Array.isArray(querySlug) ? querySlug[0] : querySlug;
+  }
+
+  const parsedUrl = new URL(req.url || '/', 'https://ghostlead.co');
+  const paramSlug = parsedUrl.searchParams.get('slug');
+  if (paramSlug !== null) {
+    return paramSlug;
+  }
+
+  const pathMatch = parsedUrl.pathname.match(/^\/api\/blog\/([^/]+)\/?$/);
+  if (pathMatch && pathMatch[1] !== 'index') {
+    return pathMatch[1];
+  }
+
+  return '';
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -14,8 +34,14 @@ export default async function handler(req, res) {
   }
 
   try {
-    const rawSlug = req.query?.slug || (req.url || '').split('?')[0].split('/').pop() || '';
-    const slug = slugify(decodeURIComponent(String(rawSlug)));
+    const rawSlug = extractSlugFromRequest(req);
+    let decodedSlug;
+    try {
+      decodedSlug = decodeURIComponent(String(rawSlug));
+    } catch {
+      return sendJson(res, 400, { error: 'Invalid article slug.' });
+    }
+    const slug = slugify(decodedSlug);
 
     if (!slug) {
       return sendJson(res, 400, { error: 'Invalid article slug.' });

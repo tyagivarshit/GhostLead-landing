@@ -5,8 +5,12 @@
       "destination": "/api/sitemap.xml"
     },
     {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
+      "source": "/api/blog/:slug",
+      "destination": "/api/blog-post?slug=:slug"
+    },
+    {
+      "source": "/api/admin/blog/posts/:id",
+      "destination": "/api/admin/blog/post?id=:id"
     },
     {
       "source": "/blog",
@@ -42,7 +46,7 @@
       "destination": "/api/seo?path=/admin/blog"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/"
     }
   ]

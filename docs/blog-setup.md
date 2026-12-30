@@ -23,11 +23,11 @@ Configure these environment variables in your Vercel project settings for `ghost
 - Public Article View: `https://ghostlead.co/blog/[slug]`
 - Protected Admin CMS: `https://ghostlead.co/admin/blog` (`noindex, nofollow`, excluded from `/sitemap.xml` and disallowed in `public/robots.txt`)
 - Dynamic Sitemap: `https://ghostlead.co/sitemap.xml` (auto-lists published articles, excludes drafts and `/admin/blog`)
-- Public API: `GET /api/blog`, `GET /api/blog/[slug]`
+- Public API: `GET /api/blog` (`api/blog/index.js`), `GET /api/blog/:slug` (rewritten via `vercel.json` to `api/blog-post.js?slug=:slug`)
 - Admin API (requires signed `HttpOnly` cookie, returns `401` otherwise):
   - `GET /api/admin/blog/login` (session check)
   - `POST /api/admin/blog/login` (sign in)
   - `DELETE /api/admin/blog/login` (sign out)
   - `GET /api/admin/blog/posts` (list all incl. drafts)
   - `POST /api/admin/blog/posts` (create post)
-  - `GET / PATCH / PUT / DELETE /api/admin/blog/posts/[id]` (read, update, delete)
+  - `GET / PATCH / PUT / DELETE /api/admin/blog/posts/:id` (rewritten via `vercel.json` to `api/admin/blog/post.js?id=:id`)

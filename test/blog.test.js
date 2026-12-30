@@ -350,4 +350,79 @@ describe('Editorial Blog — SEO, Sitemap, Schema & Wiring', () => {
       }
     }
   });
+
+  it('routes dynamic blog and admin API endpoints explicitly in vercel.json without bracket fallback traps', () => {
+    const vercelConfig = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, 'vercel.json'), 'utf8')
+    );
+    const rewrites = vercelConfig.rewrites || [];
+
+    const blogSlugRewrite = rewrites.find((r) => r.source === '/api/blog/:slug');
+    assert.equal(blogSlugRewrite?.destination, '/api/blog-post?slug=:slug');
+
+    const adminPostRewrite = rewrites.find((r) => r.source === '/api/admin/blog/posts/:id');
+    assert.equal(adminPostRewrite?.destination, '/api/admin/blog/post?id=:id');
+
+    const spaFallback = rewrites.at(-1);
+    assert.equal(spaFallback?.source, '/((?!api/).*)');
+    assert.equal(spaFallback?.destination, '/');
+
+    // Confirm rewritten destination files exist and old bracket files are removed
+    assert.equal(fs.existsSync(path.join(repoRoot, 'api', 'blog-post.js')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'api', 'admin', 'blog', 'post.js')), true);
+    assert.equal(fs.existsSync(path.join(repoRoot, 'api', 'blog', '[slug].js')), false);
+    assert.equal(
+      fs.existsSync(path.join(repoRoot, 'api', 'admin', 'blog', 'posts', '[id].js')),
+      false
+    );
+
+    // Ensure every seeded article contains full content_markdown and parses into rich AST blocks
+    const seedSql = fs.readFileSync(
+      path.join(repoRoot, 'docs', 'sql', 'seed_blog_posts.sql'),
+      'utf8'
+    );
+    const mdBlocks = [...seedSql.matchAll(/\$md_(\d+)\$([\s\S]*?)\$md_\1\$/g)];
+    assert.equal(mdBlocks.length, 5);
+    for (const [, , md] of mdBlocks) {
+      assert.ok(md.trim().length > 5000);
+      const { blocks, headings } = parseMarkdownDocument(md);
+      assert.ok(blocks.length >= 20);
+      assert.ok(headings.length >= 5);
+      for (const expectedType of ['heading', 'paragraph', 'code', 'table', 'callout']) {
+        assert.ok(
+          blocks.some((b) => b.type === expectedType),
+          `Expected block type "${expectedType}" in seeded article`
+        );
+      }
+      assert.ok(blocks.some((b) => b.type === 'ul' || b.type === 'ol'));
+    }
+
+    // Confirm BlogArticlePage reads content_markdown (matching API PUBLIC_POST_COLUMNS)
+    const articlePage = fs.readFileSync(
+      path.join(repoRoot, 'src', 'components', 'blog', 'BlogArticlePage.jsx'),
+      'utf8'
+    );
+    assert.ok(articlePage.includes('post.content_markdown'));
+  });
+
+  it('rejects 200 HTML responses instead of silently returning null in blogApi', async () => {
+    const { fetchPublishedPostBySlug } = await import('../src/lib/blogApi.js');
+    const prevFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async () => ({
+        ok: true,
+        status: 200,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'text/html; charset=utf-8' : null) },
+        async json() {
+          throw new SyntaxError('Unexpected token < in JSON');
+        },
+      });
+      await assert.rejects(
+        () => fetchPublishedPostBySlug('sample-slug'),
+        /HTML instead of JSON/i
+      );
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

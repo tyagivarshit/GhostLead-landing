@@ -152,13 +152,17 @@ function renderInlineNodes(nodes, keyPrefix = 'in') {
  * Safe React Markdown renderer built strictly from React elements (no raw HTML injection).
  * Raw HTML is rendered as harmless escaped text; javascript:/data: links are stripped.
  */
-export function MarkdownRenderer({ content = '', className = '' }) {
+export function MarkdownRenderer({
+  content = '',
+  className = '',
+  emptyMessage = 'Start writing Markdown to see a live editorial preview...',
+}) {
   const { blocks } = useMemo(() => parseMarkdownDocument(content), [content]);
 
   if (blocks.length === 0) {
     return (
       <p className="text-slate-400 italic text-sm">
-        Start writing Markdown to see a live editorial preview...
+        {emptyMessage}
       </p>
     );
   }

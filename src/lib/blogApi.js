@@ -1,13 +1,25 @@
 async function parseJsonResponse(res) {
+  const contentType = res.headers?.get?.('content-type') || '';
   let body;
+  let parseFailed = false;
   try {
     body = await res.json();
   } catch {
+    parseFailed = true;
     body = null;
   }
   if (!res.ok) {
     const err = new Error(body?.error || `Request failed with status ${res.status}`);
     err.status = res.status;
+    throw err;
+  }
+  if (parseFailed || body === null) {
+    const err = new Error(
+      contentType.includes('text/html')
+        ? 'API route returned HTML instead of JSON.'
+        : 'Received an invalid JSON response from the server.'
+    );
+    err.status = 502;
     throw err;
   }
   return body;
