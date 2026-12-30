@@ -42,6 +42,9 @@ import Comparison from './components/Comparison';
 import LtdBanner from './components/LtdBanner';
 import Faq from './components/Faq';
 import { AgencyPage } from './components/AgencyPage';
+import { BlogIndexPage } from './components/blog/BlogIndexPage';
+import { BlogArticlePage } from './components/blog/BlogArticlePage';
+import { BlogAdminPage } from './components/blog/BlogAdminPage';
 import { PilotModal } from './components/PilotModal';
 import { PrebookingReferralSection } from './components/PrebookingReferralSection';
 import { PrebookingTimelineNote } from './components/PrebookingTimelineNote';
@@ -381,20 +384,31 @@ export default function App() {
   const waveMetrics = calculateWaveMetrics(totalCount);
   const pricingPlans = getPricingPlans(totalCount);
 
-  // Dedicated Routing View State ('home' | 'pricing' | 'legal' | 'agency')
-  const getInitialView = () => {
+  // Dedicated Routing View State ('home' | 'pricing' | 'legal' | 'agency' | 'blog' | 'blog-post' | 'admin-blog')
+  const parseRouteFromLocation = () => {
     if (typeof window !== 'undefined') {
-      const path = window.location.pathname.toLowerCase();
+      const rawPath = window.location.pathname;
+      const path = rawPath.toLowerCase();
       const hash = window.location.hash.toLowerCase();
       if ((path === '/' || path === '') && hash === '#dfy-agency') {
         window.history.replaceState({ view: 'agency' }, '', appendAttributionParams('/agency'));
-        return 'agency';
+        return { view: 'agency', blogSlug: '' };
+      }
+      if (path === '/admin/blog' || path === '/admin/blog/') {
+        return { view: 'admin-blog', blogSlug: '' };
+      }
+      if (path === '/blog' || path === '/blog/') {
+        return { view: 'blog', blogSlug: '' };
+      }
+      const blogMatch = rawPath.match(/^\/blog\/([^/]+)\/?$/i);
+      if (blogMatch) {
+        return { view: 'blog-post', blogSlug: decodeURIComponent(blogMatch[1]).toLowerCase() };
       }
       if (path === '/agency' || path === '/agency/') {
-        return 'agency';
+        return { view: 'agency', blogSlug: '' };
       }
       if (path === '/pricing' || path === '/pricing/') {
-        return 'pricing';
+        return { view: 'pricing', blogSlug: '' };
       }
       if (
         path === '/legal' || path === '/legal/' ||
@@ -402,37 +416,23 @@ export default function App() {
         path === '/privacy' || path === '/privacy/' ||
         path === '/refund' || path === '/refund/'
       ) {
-        return 'legal';
+        return { view: 'legal', blogSlug: '' };
       }
     }
-    return 'home';
+    return { view: 'home', blogSlug: '' };
   };
 
-  const [currentView, setCurrentView] = useState(getInitialView);
+  const initialRoute = parseRouteFromLocation();
+  const [currentView, setCurrentView] = useState(initialRoute.view);
+  const [currentBlogSlug, setCurrentBlogSlug] = useState(initialRoute.blogSlug);
 
   // Synchronize browser history and popstate navigation
   useEffect(() => {
     const handlePopState = () => {
       if (typeof window !== 'undefined') {
-        const path = window.location.pathname.toLowerCase();
-        const hash = window.location.hash.toLowerCase();
-        if ((path === '/' || path === '') && hash === '#dfy-agency') {
-          window.history.replaceState({ view: 'agency' }, '', appendAttributionParams('/agency'));
-          setCurrentView('agency');
-        } else if (path === '/agency' || path === '/agency/') {
-          setCurrentView('agency');
-        } else if (path === '/pricing' || path === '/pricing/') {
-          setCurrentView('pricing');
-        } else if (
-          path === '/legal' || path === '/legal/' ||
-          path === '/terms' || path === '/terms/' ||
-          path === '/privacy' || path === '/privacy/' ||
-          path === '/refund' || path === '/refund/'
-        ) {
-          setCurrentView('legal');
-        } else {
-          setCurrentView('home');
-        }
+        const nextRoute = parseRouteFromLocation();
+        setCurrentView(nextRoute.view);
+        setCurrentBlogSlug(nextRoute.blogSlug);
       }
     };
 
@@ -492,9 +492,23 @@ export default function App() {
     let targetPathname = '/';
     if (view === 'pricing') {
       targetPathname = '/pricing';
+      setCurrentBlogSlug('');
     } else if (view === 'agency') {
       targetPathname = '/agency';
+      setCurrentBlogSlug('');
+    } else if (view === 'blog') {
+      targetPathname = '/blog';
+      setCurrentBlogSlug('');
+    } else if (view === 'blog-post') {
+      const slug = String(hash || '').replace(/^\/+/, '').toLowerCase();
+      targetPathname = slug ? `/blog/${slug}` : '/blog';
+      setCurrentBlogSlug(slug);
+      hash = '';
+    } else if (view === 'admin-blog') {
+      targetPathname = '/admin/blog';
+      setCurrentBlogSlug('');
     } else if (view === 'legal') {
+      setCurrentBlogSlug('');
       if (hash === '#terms') {
         targetPathname = '/terms';
       } else if (hash === '#refund') {
@@ -502,6 +516,8 @@ export default function App() {
       } else {
         targetPathname = '/privacy';
       }
+    } else {
+      setCurrentBlogSlug('');
     }
 
     const targetUrl = appendAttributionParams(hash ? `${targetPathname}${hash}` : targetPathname);
@@ -1062,16 +1078,27 @@ export default function App() {
     }
   };
 
+  const isDarkEditorialView =
+    currentView === 'blog' ||
+    currentView === 'blog-post' ||
+    currentView === 'admin-blog';
+
   return (
     <div
       onClickCapture={handleSignupLinkClickCapture}
-      className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#fbfbfd] text-[#1d1d1f] font-sans antialiased selection:bg-indigo-100 selection:text-indigo-900 relative"
+      className={`min-h-screen w-full max-w-full overflow-x-hidden font-sans antialiased relative ${
+        isDarkEditorialView
+          ? 'bg-[#060B19] text-slate-100 selection:bg-indigo-500/30 selection:text-indigo-100'
+          : 'bg-[#fbfbfd] text-[#1d1d1f] selection:bg-indigo-100 selection:text-indigo-900'
+      }`}
     >
       
       {/* Soft Ambient Light Glow (GPU accelerated, zero re-rasterization) */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-6xl h-[450px] pointer-events-none -z-10 overflow-hidden flex justify-center transform-gpu will-change-transform">
-        <div className="w-[750px] h-[320px] bg-[radial-gradient(ellipse_at_top,_rgba(240,240,245,0.85),_transparent_70%)] blur-[80px] rounded-full" />
-      </div>
+      {!isDarkEditorialView && (
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-6xl h-[450px] pointer-events-none -z-10 overflow-hidden flex justify-center transform-gpu will-change-transform">
+          <div className="w-[750px] h-[320px] bg-[radial-gradient(ellipse_at_top,_rgba(240,240,245,0.85),_transparent_70%)] blur-[80px] rounded-full" />
+        </div>
+      )}
 
       {/* ========================================================= */}
       {/* 1. FLOATING 3D GLASSMORPHIC NAVBAR                        */}
@@ -1084,9 +1111,45 @@ export default function App() {
       />
 
       {/* Main Content Flow with Adequate Top Padding Fix (pt-28 sm:pt-32) */}
-      <main className={currentView === 'legal' ? '' : 'pt-28 sm:pt-32'}>
+      <main className={currentView === 'legal' ? '' : isDarkEditorialView ? 'pt-24 sm:pt-28' : 'pt-28 sm:pt-32'}>
         <AnimatePresence mode="wait">
-          {currentView === 'legal' ? (
+          {currentView === 'admin-blog' ? (
+            <motion.div
+              key="admin-blog-page"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2, ease: FAST_EASE }}
+              className="w-full"
+            >
+              <BlogAdminPage onOpenPost={(slug) => navigateTo('blog-post', slug)} />
+            </motion.div>
+          ) : currentView === 'blog-post' ? (
+            <motion.div
+              key={`blog-post-${currentBlogSlug}`}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2, ease: FAST_EASE }}
+              className="w-full"
+            >
+              <BlogArticlePage
+                slug={currentBlogSlug}
+                onBackToBlog={() => navigateTo('blog')}
+              />
+            </motion.div>
+          ) : currentView === 'blog' ? (
+            <motion.div
+              key="blog-index-page"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2, ease: FAST_EASE }}
+              className="w-full"
+            >
+              <BlogIndexPage onOpenPost={(slug) => navigateTo('blog-post', slug)} />
+            </motion.div>
+          ) : currentView === 'legal' ? (
             <motion.div
               key="legal-page"
               initial={{ opacity: 0, y: 14 }}

@@ -17,6 +17,7 @@ export function Footer({ currentView = 'home', onNavigate }) {
       let targetPath = '/';
       if (view === 'pricing') targetPath = '/pricing';
       else if (view === 'agency') targetPath = '/agency';
+      else if (view === 'blog') targetPath = '/blog';
       else if (view === 'legal') targetPath = '/terms';
       else if (hash) targetPath = `/${hash}`;
       window.history.pushState({ view }, '', appendAttributionParams(targetPath));
@@ -126,6 +127,15 @@ export function Footer({ currentView = 'home', onNavigate }) {
                   className="text-sm text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded block"
                 >
                   Agency Data Desk
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/blog"
+                  onClick={(e) => handleNav(e, 'blog')}
+                  className="text-sm text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded block"
+                >
+                  Blog
                 </a>
               </li>
             </ul>
