@@ -789,11 +789,13 @@ describe('Sandbox Pattern-Only Candidates, 24h Quota, Copy & Waitlist Flag', () 
     assert.equal(patternOnlyBlock.includes('aria-hidden="true"'), true);
     assert.equal(patternOnlyBlock.includes('••••••@${targetDomain}'), true);
 
-    // CTA button wired to openModal('Pro')
+    // CTA links directly to live app (no pre-booking modal or ($0) copy)
     assert.match(
       patternOnlyBlock,
-      /onClick=\{\(\)\s*=>\s*openModal\('Pro'\)\}[\s\S]{0,500}?Verify Exact Inbox in GhostLead \(\$0\) →/
+      /href="https:\/\/app\.ghostlead\.co"[\s\S]{0,700}?Verify Exact Inbox in GhostLead →/
     );
+    assert.equal(patternOnlyBlock.includes('openModal'), false);
+    assert.equal(patternOnlyBlock.includes('($0)'), false);
 
     // New badge/locked-preview/CTA copy avoids forbidden deliverability words
     const lockedSectionStart = patternOnlyBlock.indexOf('Suggested Corporate Format');
@@ -872,10 +874,26 @@ describe('Sandbox Pattern-Only Candidates, 24h Quota, Copy & Waitlist Flag', () 
       'Matching...',
       'today',
       'tomorrow',
+      'openModal',
+      'openLimitGateModal',
+      '($0)',
+      'Lock Founder Access',
+      'Join Launch Waitlist',
+      'Join Waitlist',
+      'Claim your Lifetime Deal',
     ];
     for (const term of forbiddenJargon) {
       assert.equal(sandboxSection.includes(term), false, `Sandbox must not include "${term}"`);
     }
+
+    assert.equal(sandboxSection.includes('Start Free in GhostLead →'), true);
+    assert.equal(
+      sandboxSection.includes(
+        "You&apos;ve used all 5 free checks. Create a free GhostLead account to continue verifying emails and exporting leads."
+      ),
+      true
+    );
+    assert.equal(sandboxSection.includes('https://app.ghostlead.co'), true);
 
     assert.equal(SANDBOX_MESSAGES.QUOTA_EXCEEDED.toLowerCase().includes('today'), false);
     assert.equal(SANDBOX_MESSAGES.QUOTA_EXCEEDED.toLowerCase().includes('tomorrow'), false);

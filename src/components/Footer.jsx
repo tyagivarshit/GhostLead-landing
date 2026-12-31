@@ -1,4 +1,5 @@
 import { appendAttributionParams } from '../lib/referralLinks';
+import { CHROME_EXTENSION_URL } from '../lib/constants';
 
 /**
  * 3-Column Dark-Navy Footer Component with Brand, Product, Legal Navigation & Social Links.
@@ -127,6 +128,16 @@ export function Footer({ currentView = 'home', onNavigate }) {
                   className="text-sm text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded block"
                 >
                   Agency Data Desk
+                </a>
+              </li>
+              <li>
+                <a
+                  href={CHROME_EXTENSION_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded block"
+                >
+                  Chrome Extension
                 </a>
               </li>
               <li>

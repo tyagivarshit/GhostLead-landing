@@ -1,3 +1,6 @@
+import { CHROME_EXTENSION_URL } from '../lib/constants';
+import { ChromeIcon } from './ChromeIcon';
+
 export default function LtdBanner() {
   return (
     <section id="pricing" className="mx-auto max-w-6xl px-4 sm:px-6 py-20 sm:py-24 scroll-mt-24 sm:scroll-mt-28">
@@ -17,12 +20,21 @@ export default function LtdBanner() {
             Connect to GhostLead and verify corporate mailboxes with real-time SMTP and DNS checks before you hit send.
           </p>
 
-          <div className="pt-2">
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
             <a
               href="https://app.ghostlead.co"
-              className="inline-flex items-center justify-center bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-semibold px-6 py-3.5 rounded-xl shadow-lg shadow-blue-500/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-semibold px-6 py-3.5 rounded-xl shadow-lg shadow-blue-500/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 cursor-pointer"
             >
               Start Free on GhostLead →
+            </a>
+            <a
+              href={CHROME_EXTENSION_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 border border-white/20 bg-white/5 hover:bg-white/10 hover:border-white/30 text-white font-semibold px-6 py-3.5 rounded-xl transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 cursor-pointer"
+            >
+              <ChromeIcon className="w-4 h-4 text-slate-200 flex-shrink-0" />
+              <span>Add to Chrome</span>
             </a>
           </div>
 

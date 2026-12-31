@@ -48,6 +48,8 @@ import { BlogAdminPage } from './components/blog/BlogAdminPage';
 import { PilotModal } from './components/PilotModal';
 import { PrebookingReferralSection } from './components/PrebookingReferralSection';
 import { PrebookingTimelineNote } from './components/PrebookingTimelineNote';
+import { ChromeIcon } from './components/ChromeIcon';
+import { CHROME_EXTENSION_URL } from './lib/constants';
 import {
   appendAttributionParams,
   isSignupHref,
@@ -161,19 +163,6 @@ const LAST_RESET_KEY = 'ghostlead_sandbox_last_reset';
 const FAST_EASE = [0.16, 1, 0.3, 1];
 const FAST_TRANSITION = { duration: 0.25, ease: FAST_EASE };
 const MODAL_SPRING = { type: 'spring', stiffness: 280, damping: 26 };
-
-// Chrome Browser Extension Icon
-function ChromeIcon({ className = "w-6 h-6" }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="2" />
-      <circle cx="12" cy="12" r="4" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="2" />
-      <path d="M21.17 8H12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M3.95 6.06L8.45 13.85" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M10.88 21.94L15.38 14.15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 export default function App() {
   // Sandbox State
@@ -607,16 +596,6 @@ export default function App() {
     }
   };
 
-  const openLimitGateModal = () => {
-    setSelectedTier('Pro');
-    setIsLimitGateModal(true);
-    setIsSubmitted(false);
-    setIsSubmitting(false);
-    setSubmitError(null);
-    setIsDuplicate(false);
-    setIsModalOpen(true);
-  };
-
   const openModal = (tier = 'Pro', customHeadline = null) => {
     const matchedTier = MODAL_TIERS.find(
       (t) => t.id.toLowerCase() === String(tier || '').toLowerCase()
@@ -670,14 +649,6 @@ export default function App() {
         // storage fallback
       }
     }
-
-    // Automatic Gate Trigger on 5th Completion: Exactly 800ms after the 5th result appears
-    if (newCount >= SANDBOX_MAX_CHECKS) {
-      setTimeout(() => {
-        openLimitGateModal();
-        triggerConfettiCelebration();
-      }, 800);
-    }
   };
 
   const applySandboxError = ({
@@ -724,7 +695,6 @@ export default function App() {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
     if (isVerifying) return;
     if (checksCount >= SANDBOX_MAX_CHECKS) {
-      openLimitGateModal();
       return;
     }
 
@@ -872,7 +842,6 @@ export default function App() {
     if (e && typeof e.preventDefault === 'function') e.preventDefault();
     if (isFindingEmail) return;
     if (checksCount >= SANDBOX_MAX_CHECKS) {
-      openLimitGateModal();
       return;
     }
 
@@ -1218,6 +1187,30 @@ export default function App() {
           Outdated contact lists destroy your sender reputation before you even get a reply. GhostLead guarantees active business inboxes right at the source—and dead or risky addresses never consume your balance.
         </motion.p>
 
+        {/* Hero Dual CTA Row */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...FAST_TRANSITION, delay: 0.08 }}
+          className="mt-5 sm:mt-6 flex flex-col sm:flex-row items-center justify-center gap-3"
+        >
+          <a
+            href="https://app.ghostlead.co"
+            className="w-full sm:w-auto inline-flex items-center justify-center bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white font-semibold text-sm px-6 py-3 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 cursor-pointer"
+          >
+            Start Free →
+          </a>
+          <a
+            href={CHROME_EXTENSION_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 active:bg-slate-100 text-[#0F172A] border border-slate-200 hover:border-slate-300 font-semibold text-sm px-5 py-3 rounded-xl shadow-2xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 cursor-pointer"
+          >
+            <ChromeIcon className="w-4 h-4 text-[#0F172A] flex-shrink-0" />
+            <span>Add to Chrome — Free</span>
+          </a>
+        </motion.div>
+
         {/* ========================================================= */}
         {/* 4. INTERACTIVE SANDBOX WIDGET (IMMEDIATELY BELOW WITH MT-6) */}
         {/* ========================================================= */}
@@ -1457,28 +1450,34 @@ export default function App() {
                 </div>
 
                 <div className="sm:self-end w-full sm:w-auto flex-shrink-0">
-                  <button 
-                    type="submit"
-                    disabled={isVerifying}
-                    className="transform-gpu will-change-transform w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2.5 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 whitespace-nowrap disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
-                  >
-                    {isVerifying ? (
-                      <span className="flex items-center gap-2">
-                        <RefreshCw className="w-4 h-4 animate-spin flex-shrink-0" />
-                        <span>Inspecting DNS...</span>
-                      </span>
-                    ) : isLimitReached ? (
-                      <>
-                        <Lock className="w-4 h-4 text-amber-300 flex-shrink-0" />
-                        <span>Unlock Unlimited Checks</span>
-                      </>
-                    ) : (
-                      <>
-                        <Zap className="w-4 h-4 fill-amber-300 text-amber-300 flex-shrink-0" />
-                        <span>Inspect Mail Server</span>
-                      </>
-                    )}
-                  </button>
+                  {isLimitReached && !isVerifying ? (
+                    <a
+                      href="https://app.ghostlead.co"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="transform-gpu will-change-transform w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2.5 sm:py-3 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 whitespace-nowrap"
+                    >
+                      <span>Start Free →</span>
+                    </a>
+                  ) : (
+                    <button 
+                      type="submit"
+                      disabled={isVerifying}
+                      className="transform-gpu will-change-transform w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 py-2.5 sm:py-3 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 whitespace-nowrap disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+                    >
+                      {isVerifying ? (
+                        <span className="flex items-center gap-2">
+                          <RefreshCw className="w-4 h-4 animate-spin flex-shrink-0" />
+                          <span>Inspecting DNS...</span>
+                        </span>
+                      ) : (
+                        <>
+                          <Zap className="w-4 h-4 fill-amber-300 text-amber-300 flex-shrink-0" />
+                          <span>Inspect Mail Server</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </form>
             )}
@@ -1513,13 +1512,14 @@ export default function App() {
                   </span>
                 </div>
                 <span className="text-slate-300 hidden sm:inline">•</span>
-                <button
-                  type="button"
-                  onClick={openLimitGateModal}
+                <a
+                  href="https://app.ghostlead.co"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="font-semibold text-purple-600 hover:text-purple-700 transition-colors cursor-pointer hover:underline inline-flex items-center gap-0.5"
                 >
-                  Need unlimited? {waveMetrics.isClosed ? 'Join Launch Waitlist' : `Claim ${waveMetrics.waveName} Slot`} →
-                </button>
+                  Need unlimited? Start Free →
+                </a>
               </div>
             )}
 
@@ -1732,13 +1732,14 @@ export default function App() {
                                             {candidatesList.length - 1 === 1 ? 'format' : 'formats'} locked
                                           </span>
                                         </div>
-                                        <button
-                                          type="button"
-                                          onClick={() => openModal('Pro')}
+                                        <a
+                                          href="https://app.ghostlead.co"
+                                          target="_blank"
+                                          rel="noopener noreferrer"
                                           className="self-start sm:self-center inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white shadow-2xs transition-all active:scale-95 cursor-pointer whitespace-nowrap flex-shrink-0"
                                         >
-                                          <span>Verify Exact Inbox in GhostLead ($0) →</span>
-                                        </button>
+                                          <span>Verify Exact Inbox in GhostLead →</span>
+                                        </a>
                                       </div>
                                       <div
                                         className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 select-none pointer-events-none"
@@ -1904,13 +1905,14 @@ export default function App() {
                                     </p>
                                   </div>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => openModal('Pro')}
+                                <a
+                                  href="https://app.ghostlead.co"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   className="w-full sm:w-auto flex-shrink-0 bg-amber-600 hover:bg-amber-500 text-white font-medium px-4 py-2 rounded-xl shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 text-xs font-semibold"
                                 >
                                   <span>Verify / Export in GhostLead →</span>
-                                </button>
+                                </a>
                               </div>
                             </div>
                           )}
@@ -1953,13 +1955,14 @@ export default function App() {
                                 {presentation.footerBody}
                               </p>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => openModal('Pro')}
+                            <a
+                              href="https://app.ghostlead.co"
+                              target="_blank"
+                              rel="noopener noreferrer"
                               className="w-full md:w-auto flex-shrink-0 bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 text-xs sm:text-sm"
                             >
-                              <span>Verify in GhostLead ($0) →</span>
-                            </button>
+                              <span>Start Free in GhostLead →</span>
+                            </a>
                           </div>
                         </motion.div>
                       );
@@ -2193,13 +2196,14 @@ export default function App() {
                             GhostLead executes this direct SMTP handshake right inside LinkedIn—protecting domain health and charging $0 for dead mailboxes.
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => openModal('Pro')}
+                        <a
+                          href="https://app.ghostlead.co"
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="w-full md:w-auto flex-shrink-0 bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2 rounded-xl shadow-sm hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap active:scale-95 text-xs sm:text-sm"
                         >
-                          <span>Lock Founder Access ($0) →</span>
-                        </button>
+                          <span>Start Free in GhostLead →</span>
+                        </a>
                       </div>
                     </motion.div>
                   ) : verifyError ? (
@@ -2254,16 +2258,17 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   <Lock className="w-4 h-4 text-amber-600 flex-shrink-0" />
                   <span>
-                    Free check limit reached. Claim your Lifetime Deal to unlock unlimited checks.
+                    You&apos;ve used all 5 free checks. Create a free GhostLead account to continue verifying emails and exporting leads.
                   </span>
                 </div>
-                <button 
-                  type="button"
-                  onClick={openLimitGateModal}
-                  className="w-full sm:w-auto flex-shrink-0 font-medium px-4 py-2 bg-[#1d1d1f] hover:bg-black text-white rounded-full shadow-sm text-xs transition-all active:scale-95 cursor-pointer"
+                <a
+                  href="https://app.ghostlead.co"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:w-auto flex-shrink-0 inline-flex items-center justify-center font-medium px-4 py-2 bg-[#1d1d1f] hover:bg-black text-white rounded-full shadow-sm text-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap"
                 >
-                  {waveMetrics.isClosed ? 'Join Waitlist →' : `Claim ${waveMetrics.waveName} Deal →`}
-                </button>
+                  Start Free →
+                </a>
               </div>
             )}
 
@@ -2331,6 +2336,17 @@ export default function App() {
                   </span>
                 </li>
               </ul>
+              <div className="pt-2">
+                <a
+                  href={CHROME_EXTENSION_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 active:bg-slate-100 text-[#0F172A] border border-slate-200 hover:border-slate-300 font-semibold text-sm px-5 py-2.5 rounded-xl shadow-2xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 cursor-pointer"
+                >
+                  <ChromeIcon className="w-4 h-4 text-blue-600 flex-shrink-0" />
+                  <span>Install Chrome Extension →</span>
+                </a>
+              </div>
             </div>
 
             {/* Visual Panel Column */}

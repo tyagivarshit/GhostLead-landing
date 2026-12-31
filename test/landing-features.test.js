@@ -255,4 +255,49 @@ describe('Landing Page - Feature Cards and Founder Scarcity Requirements', () =>
       }
     }
   });
+
+  it('Chrome Web Store extension link is centralized and rendered across hero, features, CTA banner, and footer', () => {
+    const constantsPath = path.join(repoRoot, 'src', 'lib', 'constants.js');
+    const footerPath = path.join(repoRoot, 'src', 'components', 'Footer.jsx');
+    const navbarPath = path.join(repoRoot, 'src', 'components', 'Navbar.jsx');
+
+    const constantsContent = fs.readFileSync(constantsPath, 'utf8');
+    const footerContent = fs.readFileSync(footerPath, 'utf8');
+    const navbarContent = fs.readFileSync(navbarPath, 'utf8');
+    const extUrl = 'https://chromewebstore.google.com/detail/ghostlead-linkedin-b2b-co/dpollmgeooiidpnffnceaejlaejibpob';
+
+    assert.equal(constantsContent.includes(extUrl), true);
+    assert.equal(constantsContent.includes('export const CHROME_EXTENSION_URL'), true);
+
+    // URL must not be duplicated outside constants.js
+    assert.equal(appJsxContent.includes(extUrl), false);
+    assert.equal(ltdBannerContent.includes(extUrl), false);
+    assert.equal(footerContent.includes(extUrl), false);
+    assert.equal(navbarContent.includes(extUrl), false);
+    assert.equal(navbarContent.includes('CHROME_EXTENSION_URL'), false);
+
+    // Hero dual CTAs appear above the Live Sandbox
+    const heroStart = appJsxContent.indexOf('Hero Dual CTA Row');
+    const sandboxStart = appJsxContent.indexOf('id="sandbox"');
+    assert.ok(heroStart > -1 && sandboxStart > heroStart);
+    assert.equal(appJsxContent.includes('Add to Chrome — Free'), true);
+    assert.equal(appJsxContent.includes('Start Free →'), true);
+
+    // Feature Row 1 install CTA
+    assert.equal(appJsxContent.includes('Install Chrome Extension →'), true);
+    assert.equal(appJsxContent.includes('href={CHROME_EXTENSION_URL}'), true);
+
+    // Bottom dark CTA secondary button
+    assert.equal(ltdBannerContent.includes('href={CHROME_EXTENSION_URL}'), true);
+    assert.equal(ltdBannerContent.includes('Add to Chrome'), true);
+    assert.equal(ltdBannerContent.includes('Start Free on GhostLead →'), true);
+
+    // Footer PRODUCT column link
+    assert.equal(footerContent.includes('href={CHROME_EXTENSION_URL}'), true);
+    assert.equal(footerContent.includes('Chrome Extension'), true);
+
+    // Navbar remains uncluttered with Start Free → pointing to app.ghostlead.co
+    assert.equal(navbarContent.includes('Start Free →'), true);
+    assert.equal(navbarContent.includes('https://app.ghostlead.co'), true);
+  });
 });
